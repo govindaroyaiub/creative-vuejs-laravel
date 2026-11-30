@@ -1,13 +1,13 @@
 {
-    "exported_at": "2026-11-27 16:36:04",
+    "exported_at": "2026-11-30 15:54:34",
     "settings": {
         "last_run": {
-            "at": "2026-11-27 16:36:04",
+            "at": "2026-11-30 15:54:34",
             "missing": [
                 "Analytics (TopGear)"
             ]
         },
-        "synced_at": "2026-11-27 16:36:04",
+        "synced_at": "2026-11-30 15:54:34",
         "report_links": [
             {
                 "url": "https://publisher-panel.seedtag.com/",
@@ -79,8 +79,8 @@
         "rpm_red": 9,
         "adhese_markets": {
             "jfk": "DALE-igmn",
-            "topgear": "DALE-nativeconnect",
-            "f1maximaal": "DALE-igmn",
+            "topgear": "DALE-igmn",
+            "f1maximaal": "DALE-nativeconnect",
             "festileaks": "DALE-igmn"
         },
         "usd_eur_rates": {
@@ -121,7 +121,11 @@
             "2026-11-23": 0.91416,
             "2026-11-24": 0.91216,
             "2026-11-25": 0.91449,
-            "2026-11-26": 0.91116
+            "2026-11-26": 0.91116,
+            "2026-11-27": 0.91266,
+            "2026-11-28": 0.91266,
+            "2026-11-29": 0.91266,
+            "2026-11-30": 0.91794
         }
     },
     "days": [
@@ -9935,7 +9939,7 @@
                 "ogury": 50.32000000000001,
                 "teads": 75.17,
                 "adform": 67.16115031999999,
-                "adhese": 256.64214497290004,
+                "adhese": 256.6421449729,
                 "gumgum": 65.73,
                 "adsense": 181.31,
                 "seedtag": 54.41,
@@ -10423,7 +10427,7 @@
             "site": "f1maximaal",
             "date": "2026-11-22",
             "revenue": {
-                "gam": 1753.168721257956,
+                "gam": 1753.1671304305837,
                 "ogury": 38.34,
                 "teads": 184.29,
                 "adform": 50.06945416000001,
@@ -10436,7 +10440,7 @@
                 "preferredDeals": 134.159805
             },
             "impressions": {
-                "gam": 1092913,
+                "gam": 1092911,
                 "ogury": 51798,
                 "teads": 166497,
                 "adform": 34276,
@@ -10448,7 +10452,7 @@
                 "showheroes": 238797,
                 "preferredDeals": 36473
             },
-            "total_ad_requests": 3087849,
+            "total_ad_requests": 3087832,
             "analytics": {
                 "views": 422751,
                 "keyEvents": 0,
@@ -10458,7 +10462,7 @@
                 "viewsPerUser": 3.412171596916744,
                 "avgEngagement": 69.5833003753178
             },
-            "impressions_sold": 2806096
+            "impressions_sold": 2806094
         },
         {
             "site": "f1maximaal",
@@ -10489,7 +10493,7 @@
                 "showheroes": 188620,
                 "preferredDeals": 32244
             },
-            "total_ad_requests": 2908296,
+            "total_ad_requests": 2908285,
             "analytics": {
                 "views": 349944,
                 "keyEvents": 0,
@@ -10530,7 +10534,7 @@
                 "showheroes": 120873,
                 "preferredDeals": 22043
             },
-            "total_ad_requests": 1773800,
+            "total_ad_requests": 1773781,
             "analytics": {
                 "views": 223030,
                 "keyEvents": 0,
@@ -10571,7 +10575,7 @@
                 "showheroes": 105180,
                 "preferredDeals": 18149
             },
-            "total_ad_requests": 1492378,
+            "total_ad_requests": 1492306,
             "analytics": {
                 "views": 190707,
                 "keyEvents": 0,
@@ -10587,7 +10591,7 @@
             "site": "f1maximaal",
             "date": "2026-11-26",
             "revenue": {
-                "gam": 862.1352213572758,
+                "gam": 862.1284013148492,
                 "ogury": 48.77999999999998,
                 "teads": 71.37,
                 "adform": 39.106577840000014,
@@ -10600,29 +10604,152 @@
                 "preferredDeals": 47.25733499999999
             },
             "impressions": {
-                "gam": 447651,
+                "gam": 447638,
                 "ogury": 36170,
                 "teads": 59268,
                 "adform": 21549,
                 "adhese": 60684,
                 "gumgum": 28471,
-                "adsense": 237580,
+                "adsense": 237576,
                 "seedtag": 136400,
                 "outbrain": 0,
                 "showheroes": 89783,
                 "preferredDeals": 10956
             },
-            "total_ad_requests": 1253597,
+            "total_ad_requests": 1253541,
             "analytics": {
-                "views": 165015,
+                "views": 165011,
                 "keyEvents": 0,
-                "eventCount": 379033,
-                "activeUsers": 52956,
+                "eventCount": 379024,
+                "activeUsers": 52935,
                 "totalRevenue": 0,
-                "viewsPerUser": 3.116077498300476,
-                "avgEngagement": 61.78988216632676
+                "viewsPerUser": 3.1172381222253707,
+                "avgEngagement": 61.81420610182299
             },
-            "impressions_sold": 1128512
+            "impressions_sold": 1128495
+        },
+        {
+            "site": "f1maximaal",
+            "date": "2026-11-27",
+            "revenue": {
+                "gam": 708.5612809218635,
+                "ogury": 45.02999999999999,
+                "teads": 47.67,
+                "adform": 31.143978799999996,
+                "adhese": 185.5305,
+                "gumgum": 35.94,
+                "adsense": 57.66,
+                "seedtag": 51.25,
+                "outbrain": 0,
+                "showheroes": 153.406627,
+                "preferredDeals": 46.69533
+            },
+            "impressions": {
+                "gam": 330664,
+                "ogury": 27974,
+                "teads": 33216,
+                "adform": 12532,
+                "adhese": 51247,
+                "gumgum": 15110,
+                "adsense": 115925,
+                "seedtag": 79057,
+                "outbrain": 0,
+                "showheroes": 73668,
+                "preferredDeals": 9653
+            },
+            "total_ad_requests": 1163347,
+            "analytics": {
+                "views": 158956,
+                "keyEvents": 0,
+                "eventCount": 355422,
+                "activeUsers": 46042,
+                "totalRevenue": 0,
+                "viewsPerUser": 3.452413014204422,
+                "avgEngagement": 64.90402241431737
+            },
+            "impressions_sold": 749046
+        },
+        {
+            "site": "f1maximaal",
+            "date": "2026-11-28",
+            "revenue": {
+                "gam": 539.8539003103135,
+                "ogury": 23.33000000000001,
+                "teads": 36.09,
+                "adform": 17.61155528,
+                "adhese": 118.45907,
+                "gumgum": 24.94,
+                "adsense": 18.85,
+                "seedtag": 22.46,
+                "outbrain": 0,
+                "showheroes": 101.329947,
+                "preferredDeals": 24.838965
+            },
+            "impressions": {
+                "gam": 208487,
+                "ogury": 10328,
+                "teads": 21874,
+                "adform": 6676,
+                "adhese": 30730,
+                "gumgum": 8916,
+                "adsense": 47524,
+                "seedtag": 29839,
+                "outbrain": 0,
+                "showheroes": 48457,
+                "preferredDeals": 5190
+            },
+            "total_ad_requests": 947670,
+            "analytics": {
+                "views": 130460,
+                "keyEvents": 0,
+                "eventCount": 289580,
+                "activeUsers": 35607,
+                "totalRevenue": 0,
+                "viewsPerUser": 3.663886314488724,
+                "avgEngagement": 60.70236189513298
+            },
+            "impressions_sold": 418021
+        },
+        {
+            "site": "f1maximaal",
+            "date": "2026-11-29",
+            "revenue": {
+                "gam": 685.3224404549346,
+                "ogury": 26.63000000000001,
+                "teads": 74.86,
+                "adform": 23.768971599999993,
+                "adhese": 190.41896000000003,
+                "gumgum": 41.71,
+                "adsense": 50.7,
+                "seedtag": 31.25,
+                "outbrain": 0,
+                "showheroes": 112.514565,
+                "preferredDeals": 28.704375
+            },
+            "impressions": {
+                "gam": 291921,
+                "ogury": 14832,
+                "teads": 47951,
+                "adform": 11339,
+                "adhese": 46712,
+                "gumgum": 17653,
+                "adsense": 115472,
+                "seedtag": 60191,
+                "outbrain": 0,
+                "showheroes": 51846,
+                "preferredDeals": 5813
+            },
+            "total_ad_requests": 1218229,
+            "analytics": {
+                "views": 164361,
+                "keyEvents": 0,
+                "eventCount": 371943,
+                "activeUsers": 49614,
+                "totalRevenue": 0,
+                "viewsPerUser": 3.3127947756681584,
+                "avgEngagement": 49.37817954609586
+            },
+            "impressions_sold": 663730
         },
         {
             "site": "festileaks",
@@ -18956,6 +19083,105 @@
             "impressions_sold": 44594
         },
         {
+            "site": "festileaks",
+            "date": "2026-11-27",
+            "revenue": {
+                "gam": 108.03924019919084,
+                "ogury": 3.09,
+                "teads": 1.9,
+                "adform": 0.46456344,
+                "adhese": 6.90144,
+                "gumgum": 2.53,
+                "adsense": 3.09,
+                "seedtag": 7.79,
+                "outbrain": 0,
+                "showheroes": 4.454054,
+                "preferredDeals": 0
+            },
+            "impressions": {
+                "gam": 0,
+                "ogury": 2815,
+                "teads": 2291,
+                "adform": 375,
+                "adhese": null,
+                "gumgum": 1862,
+                "adsense": 29953,
+                "seedtag": 9047,
+                "outbrain": 0,
+                "showheroes": 1850,
+                "preferredDeals": 0
+            },
+            "total_ad_requests": 0,
+            "analytics": null,
+            "impressions_sold": 48193
+        },
+        {
+            "site": "festileaks",
+            "date": "2026-11-28",
+            "revenue": {
+                "gam": 54.312853660953685,
+                "ogury": 1.2400000000000002,
+                "teads": 0.78,
+                "adform": 0.16427047999999997,
+                "adhese": 4.09555,
+                "gumgum": 1.07,
+                "adsense": 1.38,
+                "seedtag": 2.89,
+                "outbrain": 0,
+                "showheroes": 1.514868,
+                "preferredDeals": 0
+            },
+            "impressions": {
+                "gam": 0,
+                "ogury": 1044,
+                "teads": 824,
+                "adform": 170,
+                "adhese": null,
+                "gumgum": 517,
+                "adsense": 14260,
+                "seedtag": 3596,
+                "outbrain": 0,
+                "showheroes": 623,
+                "preferredDeals": 0
+            },
+            "total_ad_requests": 0,
+            "analytics": null,
+            "impressions_sold": 21034
+        },
+        {
+            "site": "festileaks",
+            "date": "2026-11-29",
+            "revenue": {
+                "gam": 33.93051420150206,
+                "ogury": 0.7000000000000001,
+                "teads": 0.38,
+                "adform": 0.12979032,
+                "adhese": 2.08719,
+                "gumgum": 0.32,
+                "adsense": 0.9,
+                "seedtag": 1.61,
+                "outbrain": 0,
+                "showheroes": 0.736669,
+                "preferredDeals": 0
+            },
+            "impressions": {
+                "gam": 0,
+                "ogury": 608,
+                "teads": 437,
+                "adform": 104,
+                "adhese": null,
+                "gumgum": 133,
+                "adsense": 10678,
+                "seedtag": 2175,
+                "outbrain": 0,
+                "showheroes": 299,
+                "preferredDeals": 0
+            },
+            "total_ad_requests": 0,
+            "analytics": null,
+            "impressions_sold": 14434
+        },
+        {
             "site": "horses",
             "date": "2026-03-01",
             "revenue": {
@@ -27224,7 +27450,7 @@
             "site": "horses",
             "date": "2026-11-25",
             "revenue": {
-                "gam": 21.18289996045371,
+                "gam": 21.17989002549241,
                 "ogury": 0,
                 "teads": 1.26,
                 "adform": 0.56198736,
@@ -27285,6 +27511,105 @@
             "total_ad_requests": 0,
             "analytics": null,
             "impressions_sold": 44691
+        },
+        {
+            "site": "horses",
+            "date": "2026-11-27",
+            "revenue": {
+                "gam": 18.14653348449562,
+                "ogury": 0,
+                "teads": 0.77,
+                "adform": 0.673288,
+                "adhese": 0,
+                "gumgum": 0,
+                "adsense": 4.62,
+                "seedtag": 4.359999999999999,
+                "outbrain": 0,
+                "showheroes": 1.651378,
+                "preferredDeals": 0
+            },
+            "impressions": {
+                "gam": 0,
+                "ogury": 0,
+                "teads": 782,
+                "adform": 969,
+                "adhese": null,
+                "gumgum": 0,
+                "adsense": 19729,
+                "seedtag": 19461,
+                "outbrain": 0,
+                "showheroes": 899,
+                "preferredDeals": 0
+            },
+            "total_ad_requests": 0,
+            "analytics": null,
+            "impressions_sold": 41840
+        },
+        {
+            "site": "horses",
+            "date": "2026-11-28",
+            "revenue": {
+                "gam": 16.45398986440752,
+                "ogury": 0,
+                "teads": 0.76,
+                "adform": 0.45328272,
+                "adhese": 0,
+                "gumgum": 0,
+                "adsense": 4.87,
+                "seedtag": 3.29,
+                "outbrain": 0,
+                "showheroes": 1.144244,
+                "preferredDeals": 0
+            },
+            "impressions": {
+                "gam": 0,
+                "ogury": 0,
+                "teads": 773,
+                "adform": 684,
+                "adhese": null,
+                "gumgum": 0,
+                "adsense": 23321,
+                "seedtag": 15720,
+                "outbrain": 0,
+                "showheroes": 609,
+                "preferredDeals": 0
+            },
+            "total_ad_requests": 0,
+            "analytics": null,
+            "impressions_sold": 41107
+        },
+        {
+            "site": "horses",
+            "date": "2026-11-29",
+            "revenue": {
+                "gam": 14.94719323896041,
+                "ogury": 0,
+                "teads": 0.58,
+                "adform": 0.49125472,
+                "adhese": 0,
+                "gumgum": 0,
+                "adsense": 3.7,
+                "seedtag": 4.15,
+                "outbrain": 0,
+                "showheroes": 0.872506,
+                "preferredDeals": 0
+            },
+            "impressions": {
+                "gam": 0,
+                "ogury": 0,
+                "teads": 562,
+                "adform": 718,
+                "adhese": null,
+                "gumgum": 0,
+                "adsense": 21984,
+                "seedtag": 16471,
+                "outbrain": 0,
+                "showheroes": 461,
+                "preferredDeals": 0
+            },
+            "total_ad_requests": 0,
+            "analytics": null,
+            "impressions_sold": 40196
         },
         {
             "site": "jfk",
@@ -31110,7 +31435,7 @@
                 "showheroes": 227,
                 "preferredDeals": 0
             },
-            "total_ad_requests": 22662,
+            "total_ad_requests": 22658,
             "analytics": null,
             "impressions_sold": 6099
         },
@@ -31179,6 +31504,105 @@
             "total_ad_requests": 51787,
             "analytics": null,
             "impressions_sold": 19828
+        },
+        {
+            "site": "jfk",
+            "date": "2026-11-27",
+            "revenue": {
+                "gam": 42.54016158921578,
+                "ogury": 0,
+                "teads": 0,
+                "adform": 0.05208544,
+                "adhese": 0.23351,
+                "gumgum": 0,
+                "adsense": 0.72,
+                "seedtag": 0.12,
+                "outbrain": 0,
+                "showheroes": 0.465206,
+                "preferredDeals": 0
+            },
+            "impressions": {
+                "gam": 19806,
+                "ogury": 0,
+                "teads": 0,
+                "adform": 15,
+                "adhese": 61,
+                "gumgum": 0,
+                "adsense": 2449,
+                "seedtag": 102,
+                "outbrain": 0,
+                "showheroes": 253,
+                "preferredDeals": 0
+            },
+            "total_ad_requests": 63866,
+            "analytics": null,
+            "impressions_sold": 22686
+        },
+        {
+            "site": "jfk",
+            "date": "2026-11-28",
+            "revenue": {
+                "gam": 31.156408901657212,
+                "ogury": 0,
+                "teads": 0,
+                "adform": 0.03435784,
+                "adhese": 1.02035,
+                "gumgum": 0,
+                "adsense": 0.69,
+                "seedtag": 0.09,
+                "outbrain": 0,
+                "showheroes": 0.664039,
+                "preferredDeals": 0
+            },
+            "impressions": {
+                "gam": 14822,
+                "ogury": 0,
+                "teads": 0,
+                "adform": 13,
+                "adhese": 256,
+                "gumgum": 0,
+                "adsense": 2366,
+                "seedtag": 64,
+                "outbrain": 0,
+                "showheroes": 252,
+                "preferredDeals": 0
+            },
+            "total_ad_requests": 50377,
+            "analytics": null,
+            "impressions_sold": 17773
+        },
+        {
+            "site": "jfk",
+            "date": "2026-11-29",
+            "revenue": {
+                "gam": 21.31934374499394,
+                "ogury": 0,
+                "teads": 0,
+                "adform": 0.00484528,
+                "adhese": 0.17868,
+                "gumgum": 0,
+                "adsense": 0.42,
+                "seedtag": 0.05,
+                "outbrain": 0,
+                "showheroes": 0.485761,
+                "preferredDeals": 0
+            },
+            "impressions": {
+                "gam": 9489,
+                "ogury": 0,
+                "teads": 0,
+                "adform": 3,
+                "adhese": 45,
+                "gumgum": 0,
+                "adsense": 1507,
+                "seedtag": 46,
+                "outbrain": 0,
+                "showheroes": 142,
+                "preferredDeals": 0
+            },
+            "total_ad_requests": 33202,
+            "analytics": null,
+            "impressions_sold": 11232
         },
         {
             "site": "topgear",
@@ -40817,7 +41241,7 @@
                 "showheroes": 140,
                 "preferredDeals": 0
             },
-            "total_ad_requests": 308217,
+            "total_ad_requests": 308212,
             "analytics": null,
             "impressions_sold": 89583
         },
@@ -40850,7 +41274,7 @@
                 "showheroes": 804,
                 "preferredDeals": 0
             },
-            "total_ad_requests": 615623,
+            "total_ad_requests": 615607,
             "analytics": null,
             "impressions_sold": 208526
         },
@@ -40883,9 +41307,108 @@
                 "showheroes": 258,
                 "preferredDeals": 0
             },
-            "total_ad_requests": 223110,
+            "total_ad_requests": 223109,
             "analytics": null,
             "impressions_sold": 74713
+        },
+        {
+            "site": "topgear",
+            "date": "2026-11-27",
+            "revenue": {
+                "gam": 941.622464186595,
+                "ogury": 8.699999999999998,
+                "teads": 0,
+                "adform": 1.5396356799999995,
+                "adhese": 35.70638,
+                "gumgum": 15.05,
+                "adsense": 0.1,
+                "seedtag": 2.96,
+                "outbrain": 0,
+                "showheroes": 1.027996,
+                "preferredDeals": 0
+            },
+            "impressions": {
+                "gam": 215222,
+                "ogury": 2243,
+                "teads": 1,
+                "adform": 540,
+                "adhese": 9123,
+                "gumgum": 2666,
+                "adsense": 160,
+                "seedtag": 1285,
+                "outbrain": 0,
+                "showheroes": 393,
+                "preferredDeals": 0
+            },
+            "total_ad_requests": 514229,
+            "analytics": null,
+            "impressions_sold": 231633
+        },
+        {
+            "site": "topgear",
+            "date": "2026-11-28",
+            "revenue": {
+                "gam": 792.8944490013163,
+                "ogury": 8.359999999999998,
+                "teads": 0,
+                "adform": 1.51245336,
+                "adhese": 31.83328,
+                "gumgum": 11.37,
+                "adsense": 0.05,
+                "seedtag": 1.49,
+                "outbrain": 0,
+                "showheroes": 0.703905,
+                "preferredDeals": 0
+            },
+            "impressions": {
+                "gam": 184558,
+                "ogury": 2225,
+                "teads": 0,
+                "adform": 461,
+                "adhese": 8221,
+                "gumgum": 1907,
+                "adsense": 124,
+                "seedtag": 762,
+                "outbrain": 0,
+                "showheroes": 201,
+                "preferredDeals": 0
+            },
+            "total_ad_requests": 416750,
+            "analytics": null,
+            "impressions_sold": 198459
+        },
+        {
+            "site": "topgear",
+            "date": "2026-11-29",
+            "revenue": {
+                "gam": 441.072548026612,
+                "ogury": 4.819999999999999,
+                "teads": 0.01,
+                "adform": 1.01416392,
+                "adhese": 37.29329,
+                "gumgum": 10.73,
+                "adsense": 0.03,
+                "seedtag": 1.09,
+                "outbrain": 0,
+                "showheroes": 1.177923,
+                "preferredDeals": 0
+            },
+            "impressions": {
+                "gam": 98151,
+                "ogury": 1258,
+                "teads": 2,
+                "adform": 230,
+                "adhese": 9416,
+                "gumgum": 1719,
+                "adsense": 110,
+                "seedtag": 667,
+                "outbrain": 0,
+                "showheroes": 318,
+                "preferredDeals": 0
+            },
+            "total_ad_requests": 290135,
+            "analytics": null,
+            "impressions_sold": 111871
         }
     ]
 }

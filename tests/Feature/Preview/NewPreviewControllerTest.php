@@ -775,3 +775,36 @@ describe('social frame (placement)', function () {
         $send(['placement' => 'billboard'])->assertSessionHasErrors();
     });
 });
+
+describe('flow prototype', function () {
+    it('sends guests to the login page', function () {
+        ['preview' => $preview] = bannerTree();
+
+        $this->get("/previews/flow/{$preview->slug}")->assertRedirect('/login');
+    });
+
+    it('sends every round, storyboard first, and writes nothing', function () {
+        ['preview' => $preview, 'category' => $category, 'feedback' => $round1] = bannerTree();
+        $round2 = \App\Models\newFeedback::create([
+            'category_id' => $category->id, 'name' => 'Round 2', 'description' => 'Second pass', 'is_active' => false,
+        ]);
+        $board = \App\Models\newFeedback::create([
+            'category_id' => $category->id, 'name' => 'Storyboard', 'description' => 'Concept', 'is_storyboard' => true,
+        ]);
+
+        $this->actingAs(planetNine())
+            ->get("/previews/flow/{$preview->slug}")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Previews/Flow', false)
+                ->where('projects.0.steps.0.id', $board->id)
+                ->where('projects.0.steps.0.is_storyboard', true)
+                ->where('projects.0.steps.1.id', $round1->id)
+                ->where('projects.0.steps.2.id', $round2->id)
+                ->has('projects.0.steps.1.versions.0.sets.0.assets', 2)
+                ->where('projects.0.steps.1.versions.0.sets.0.assets.0.width', 300));
+
+        expect($round1->fresh()->is_active)->toBeTruthy()
+            ->and($round2->fresh()->is_active)->toBeFalsy();
+    });
+});

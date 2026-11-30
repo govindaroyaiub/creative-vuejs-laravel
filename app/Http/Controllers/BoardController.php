@@ -10,11 +10,15 @@ use App\Models\TaskList;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 class BoardController extends Controller
 {
+    /** Cookie holding the board this browser opened last. */
+    private const LAST_BOARD_COOKIE = 'tasks_last_board';
+
     /**
      * Render a board: its lists in order, each with its cards in order.
      *
@@ -34,7 +38,10 @@ class BoardController extends Controller
                 ->map(fn ($row) => (object) $row);
         }
 
-        $currentId = $board ?? $boards->first()->id;
+        // No board in the URL (/tasks): reopen the board this browser used
+        // last, if the user still has it; otherwise the first one.
+        $remembered = (int) $request->cookie(self::LAST_BOARD_COOKIE);
+        $currentId = $board ?? ($boards->firstWhere('id', $remembered)?->id ?? $boards->first()->id);
 
         $current = Board::forUser(Auth::id())
             ->with([
@@ -47,6 +54,9 @@ class BoardController extends Controller
                 'members:id,name,email',
             ])
             ->findOrFail($currentId);
+
+        // Remember it for next time (per browser, a year; survives logout).
+        Cookie::queue(self::LAST_BOARD_COOKIE, (string) $current->id, 60 * 24 * 365);
 
         return Inertia::render('Tasks/Index', [
             'boards' => $boards,

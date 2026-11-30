@@ -64,6 +64,8 @@ Route::middleware(['auth', 'verified', CheckUserPermission::class])->group(funct
     Route::get('/previews/update2/{id}', [NewPreviewController::class, 'updatePreview2'])->name('previews.update2.all');
     // DEMO ONLY: review mode / comments / compare prototype for managers. Writes nothing.
     Route::get('/previews/review/{slug}', \App\Http\Controllers\PreviewReviewDemoController::class)->name('previews.review.demo');
+    // PROTOTYPE: the preview as a flow (journey of rounds, branching contents).
+    Route::get('/previews/flow/{slug}', \App\Http\Controllers\PreviewFlowController::class)->name('previews.flow');
     Route::post('/previews/{id}/bulk-edit', [NewPreviewController::class, 'bulkEdit'])->name('previews.bulkEdit');
     Route::get('/previews/{id}/activity', [NewPreviewController::class, 'activityLog'])->name('previews.activity-log');
 

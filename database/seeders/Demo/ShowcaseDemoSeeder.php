@@ -157,11 +157,30 @@ class ShowcaseDemoSeeder extends Seeder
             ],
         ];
 
+        // Storyboard step (flow view): the optional first step of the journey.
+        $storyboard = newFeedback::create([
+            'category_id' => $category->id, 'name' => 'Storyboard', 'description' => 'The concept, shot by shot.',
+            'is_active' => false, 'is_approved' => true, 'is_storyboard' => true,
+        ]);
+        $sbVersion = newFeedbackSet::create(['feedback_id' => $storyboard->id, 'name' => null]);
+        $sbSet = newVersion::create(['feedback_set_id' => $sbVersion->id, 'name' => null]);
+        foreach ([
+            'WIDE · city at dawn', 'MED · she checks her phone', 'CU · the product in hand',
+            'POV · walking into the store', 'MED · friends react', 'END CARD · logo + CTA',
+        ] as $pos => $shot) {
+            newSocial::create([
+                'version_id' => $sbSet->id, 'name' => $shot,
+                'path' => 'uploads/socials/demo/r2_board_'.($pos + 1).'.jpg',
+                'placement' => 'storyboard', 'position' => $pos + 1,
+            ]);
+        }
+
         foreach ([['Round 1', 'r1', false], ['Round 2', 'r2', true]] as [$roundName, $prefix, $active]) {
             $round = newFeedback::create([
                 'category_id' => $category->id, 'name' => $roundName,
                 'description' => $active ? 'Brighter photos, bigger headline.' : 'First concepts.',
-                'is_active' => $active, 'is_approved' => false,
+                // Round 1 approved, so the journey shows a finished step.
+                'is_active' => $active, 'is_approved' => ! $active,
             ]);
 
             $concept = newFeedbackSet::create(['feedback_id' => $round->id, 'name' => 'Concept']);

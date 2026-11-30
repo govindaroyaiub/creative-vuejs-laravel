@@ -169,6 +169,16 @@ watch(
 
 const cardCount = computed(() => lists.value.reduce((total, list) => total + list.tasks.length, 0));
 
+// The sidebar prefetches pages on hover and keeps them for a while, so a
+// cached /tasks could still show the board you had open before switching.
+// Whenever the open board changes, drop those cached copies: the next click
+// on Tasks asks the server, which reopens the board you used last.
+watch(
+    () => props.board.id,
+    () => router.flushAll(),
+    { immediate: true },
+);
+
 // ─── Drag persistence ─────────────────────────────────────────────────────
 // An empty list collapses to nothing so there is no dead space above "Add a
 // card". While a card is in flight it opens up into a visible drop target,
@@ -669,7 +679,7 @@ onUnmounted(() => {
             scrolls sideways and takes the app header — notifications, user menu
             — off screen with it.
         -->
-        <div class="flex h-[calc(100vh-4rem)] min-w-0 flex-col overflow-hidden">
+        <div class="flex min-h-[calc(100vh-4rem)] min-w-0 flex-col">
             <!--
                 Board header: name + who's on it, always visible so the board's
                 identity isn't hidden behind the bottom dock or a hover tooltip.
@@ -687,13 +697,14 @@ onUnmounted(() => {
             </div>
 
             <!--
-                Lists: the only horizontally scrolling region. The scroller is
-                absolutely positioned so its width never feeds back into the
-                layout — the box below it is sized purely by the flex column.
+                Lists: the only horizontally scrolling region. Lists grow as tall
+                as their cards and the page scrolls down, so long lists never get
+                their own inner scrollbar. `min-w-0` up the chain keeps the
+                horizontal scroll inside this box instead of the whole document.
             -->
-            <div class="relative min-w-0 flex-1">
+            <div class="min-w-0 flex-1">
                 <!-- pb leaves room for the dock so the last card is never under it -->
-                <div class="absolute inset-0 overflow-x-auto overflow-y-hidden px-4 pb-24 pt-4 md:px-6">
+                <div class="overflow-x-auto px-4 pb-24 pt-4 md:px-6">
                     <draggable
                         v-model="lists"
                         :group="{ name: 'lists' }"
@@ -701,12 +712,12 @@ onUnmounted(() => {
                         handle=".list-drag"
                         ghost-class="list-ghost"
                         animation="180"
-                        class="flex h-full items-start gap-3"
+                        class="flex items-start gap-3"
                         @end="persistLists"
                     >
                         <template #item="{ element: list }">
                             <section
-                                class="flex max-h-full w-[17rem] shrink-0 flex-col rounded-xl border border-border bg-muted/40 shadow-sm dark:bg-white/[0.02]"
+                                class="flex w-[17rem] shrink-0 flex-col rounded-xl border border-border bg-muted/40 shadow-sm dark:bg-white/[0.02]"
                             >
                                 <!-- List header -->
                                 <header class="flex items-center gap-1.5 px-2.5 py-2">
@@ -759,7 +770,7 @@ onUnmounted(() => {
                                 </header>
 
                                 <!-- Cards -->
-                                <div class="min-h-0 shrink overflow-y-auto px-2">
+                                <div class="px-2">
                                     <draggable
                                         v-model="list.tasks"
                                         :group="{ name: 'cards' }"

@@ -25,6 +25,7 @@ class newFeedback extends Model
         'description',
         'is_active',
         'is_approved',
+        'is_storyboard',
     ];
 
     public function category()
