@@ -63,12 +63,12 @@ const description = computed(() => props.feedback?.description || '')
                 {{ feedback?.name || 'No round selected' }}
               </h2>
               <span
-                v-if="feedback?.is_approved === 1"
+                v-if="feedback?.is_approved === 1 || feedback?.is_delivered === 1"
                 class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-emerald-600 ring-1 ring-emerald-500/30"
                 style="background: rgba(16, 185, 129, 0.08);"
               >
                 <CheckCircle2 class="h-3 w-3" />
-                Approved
+                {{ feedback?.is_delivered === 1 ? 'Delivered' : 'Approved' }}
               </span>
             </div>
           </div>

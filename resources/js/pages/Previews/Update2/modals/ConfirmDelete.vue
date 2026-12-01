@@ -29,7 +29,7 @@ watch(() => props.open, (v) => {
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport defer to="#update2-overlays">
     <Transition name="fade">
       <div
         v-if="open"

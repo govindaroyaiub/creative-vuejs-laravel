@@ -102,7 +102,7 @@ class NewVideoController extends Controller
         if ($request->hasFile('file')) {
             // Delete old video file
             if ($video->path) {
-                $oldPath = public_path($video->path);
+                $oldPath = \App\Support\Media::path($video->path);
                 if (file_exists($oldPath)) {
                     @unlink($oldPath);
                 }
@@ -111,7 +111,7 @@ class NewVideoController extends Controller
             $file = $request->file('file');
             $previewName = $video->version->feedbackSet->feedback->category->preview->name ?? 'video';
             $safeName = Str::slug($previewName) . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-            $uploadDir = public_path('uploads/videos');
+            $uploadDir = \App\Support\Media::path('uploads/videos');
             if (!is_dir($uploadDir)) {
                 mkdir($uploadDir, 0777, true);
             }
@@ -134,7 +134,7 @@ class NewVideoController extends Controller
         if ($request->hasFile('companion_banner')) {
             // Delete old companion banner file
             if ($video->companion_banner_path) {
-                $oldBannerPath = public_path($video->companion_banner_path);
+                $oldBannerPath = \App\Support\Media::path($video->companion_banner_path);
                 if (file_exists($oldBannerPath)) {
                     @unlink($oldBannerPath);
                 }
@@ -143,7 +143,7 @@ class NewVideoController extends Controller
             $banner = $request->file('companion_banner');
             $previewName = $video->version->feedbackSet->feedback->category->preview->name ?? 'companion_banner';
             $bannerName = Str::slug($previewName) . '_banner_' . uniqid() . '.' . $banner->getClientOriginalExtension();
-            $uploadDir = public_path('uploads/videos');
+            $uploadDir = \App\Support\Media::path('uploads/videos');
             if (!is_dir($uploadDir)) {
                 mkdir($uploadDir, 0777, true);
             }
@@ -167,7 +167,7 @@ class NewVideoController extends Controller
 
         // Delete video file
         if ($video->path) {
-            $videoPath = public_path($video->path);
+            $videoPath = \App\Support\Media::path($video->path);
             if (file_exists($videoPath)) {
                 @unlink($videoPath);
             }
@@ -175,7 +175,7 @@ class NewVideoController extends Controller
 
         // Delete companion banner file
         if ($video->companion_banner_path) {
-            $bannerPath = public_path($video->companion_banner_path);
+            $bannerPath = \App\Support\Media::path($video->companion_banner_path);
             if (file_exists($bannerPath)) {
                 @unlink($bannerPath);
             }
@@ -194,7 +194,7 @@ class NewVideoController extends Controller
 
         // Delete companion banner file
         if ($video->companion_banner_path) {
-            $bannerPath = public_path($video->companion_banner_path);
+            $bannerPath = \App\Support\Media::path($video->companion_banner_path);
             if (file_exists($bannerPath)) {
                 @unlink($bannerPath);
             }

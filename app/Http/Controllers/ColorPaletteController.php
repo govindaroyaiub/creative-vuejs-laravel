@@ -2,181 +2,124 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\ColorPalette;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
+/**
+ * Preview themes. A theme is two accents (often a Sanzo Wada combination);
+ * the page derives background, cards, text and dark mode from them and shows
+ * a live mini review page so the team sees the result before saving.
+ */
 class ColorPaletteController extends Controller
 {
+    private const HEX = ['string', 'regex:/^#[0-9a-fA-F]{6}$/'];
+
     public function index(Request $request)
     {
-        $query = ColorPalette::query();
+        $search = trim((string) $request->input('search', ''));
 
-        if ($search = $request->input('search')) {
-            $query->where(function ($q) use ($search) {
+        $palettes = ColorPalette::query()
+            ->when($search !== '', fn ($q) => $q->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('primary', 'like', "%{$search}%")
                     ->orWhere('secondary', 'like', "%{$search}%")
-                    ->orWhere('tertiary', 'like', "%{$search}%")
-                    ->orWhere('quaternary', 'like', "%{$search}%")
-                    ->orWhere('quinary', 'like', "%{$search}%")
-                    ->orWhere('senary', 'like', "%{$search}%")
-                    ->orWhere('septenary', 'like', "%{$search}%");
-            });
-        }
-
-        $colorPalettes = $query->orderBy('created_at', 'desc')->get();
+                    ->orWhere('wada_no', $search);
+            }))
+            ->withCount('clients')
+            ->orderByDesc('is_default')
+            ->orderByDesc('status')
+            ->orderBy('name')
+            ->get();
 
         return Inertia::render('ColorPalettes/Index', [
-            'colorPalettes' => $colorPalettes,
+            'colorPalettes' => $palettes,
             'search' => $search,
+            'maxActive' => ColorPalette::MAX_ACTIVE,
         ]);
+    }
+
+    /** The Wada collection: the book's colours and combinations, and which we already use. */
+    public function wada()
+    {
+        return Inertia::render('ColorPalettes/Wada', [
+            'used' => ColorPalette::whereNotNull('wada_no')->get(['id', 'name', 'wada_no', 'status'])
+                ->keyBy('wada_no'),
+        ]);
+    }
+
+    private function rules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            'wada_no' => ['nullable', 'integer', 'between:1,348'],
+            'primary' => ['required', ...self::HEX],
+            'secondary' => ['required', ...self::HEX],
+            'background' => ['nullable', ...self::HEX],
+            'text' => ['nullable', ...self::HEX],
+        ];
     }
 
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'primary' => 'required|string|max:7',
-            'secondary' => 'required|string|max:7',
-            'tertiary' => 'required|string|max:7',
-            'quaternary' => 'required|string|max:7',
-            'quinary' => 'required|string|max:7',
-            'senary' => 'required|string|max:7',
-            'septenary' => 'required|string|max:7',
-            // Required on create: all five columns are NOT NULL, and the
-            // preview chrome renders them. Validating here turns what was a
-            // 500 from MySQL into a 422 the user can read.
-            'feedbackTab_inactive_image' => 'required|image|max:2048',
-            'feedbackTab_active_image' => 'required|image|max:2048',
-            'rightSideTab_feedback_description_image' => 'required|image|max:2048',
-            'rightSideTab_color_palette_image' => 'required|image|max:2048',
-            'header_image' => 'required|image|max:2048',
-        ]);
-
-        // Set status to 0 by default
-        $data['status'] = 0;
-
-        foreach (
-            [
-                'feedbackTab_inactive_image',
-                'feedbackTab_active_image',
-                'rightSideTab_feedback_description_image',
-                'rightSideTab_color_palette_image',
-                'header_image'
-            ] as $field
-        ) {
-            if ($request->hasFile($field)) {
-                $file = $request->file($field);
-                $filename = uniqid() . '_' . $file->getClientOriginalName();
-                $file->move(public_path('uploads/colorPalette'), $filename);
-                $data[$field] = 'uploads/colorPalette/' . $filename;
-            }
-        }
+        $data = $request->validate($this->rules());
+        // New themes start switched off, so the viewer's picker only changes on purpose.
+        $data['status'] = false;
 
         ColorPalette::create($data);
 
-        return redirect()->route('color-palettes')->with('success', 'Color palette created successfully.');
+        return redirect()->route('color-palettes')->with('success', 'Theme created.');
     }
 
     public function update(Request $request, $id)
     {
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'primary' => 'required|string|max:7',
-            'secondary' => 'required|string|max:7',
-            'tertiary' => 'required|string|max:7',
-            'quaternary' => 'required|string|max:7',
-            'quinary' => 'required|string|max:7',
-            'senary' => 'required|string|max:7',
-            'septenary' => 'required|string|max:7',
-            // Nullable on update on purpose: omitting a file means "keep the
-            // existing image", and the loop below only writes the key when a
-            // new file arrives, so a palette can never lose an image.
-            'feedbackTab_inactive_image' => 'nullable|image|max:2048',
-            'feedbackTab_active_image' => 'nullable|image|max:2048',
-            'rightSideTab_feedback_description_image' => 'nullable|image|max:2048',
-            'rightSideTab_color_palette_image' => 'nullable|image|max:2048',
-            'header_image' => 'nullable|image|max:2048',
-        ]);
+        $data = $request->validate($this->rules());
+        ColorPalette::findOrFail($id)->update($data);
 
-        $palette = ColorPalette::findOrFail($id);
-
-        foreach (
-            [
-                'feedbackTab_inactive_image',
-                'feedbackTab_active_image',
-                'rightSideTab_feedback_description_image',
-                'rightSideTab_color_palette_image',
-                'header_image'
-            ] as $field
-        ) {
-            if ($request->hasFile($field)) {
-                // Delete old image if exists
-                if ($palette[$field]) {
-                    $oldPath = public_path($palette[$field]);
-                    if (file_exists($oldPath)) {
-                        @unlink($oldPath);
-                    }
-                }
-                // Store new image
-                $file = $request->file($field);
-                $filename = uniqid() . '_' . $file->getClientOriginalName();
-                $file->move(public_path('uploads/colorPalette'), $filename);
-                $data[$field] = 'uploads/colorPalette/' . $filename;
-            }
-        }
-
-        $palette->update($data);
-
-        return redirect()->route('color-palettes')->with('success', 'Color palette updated successfully.');
+        return redirect()->route('color-palettes')->with('success', 'Theme updated.');
     }
 
     public function toggleStatus(Request $request, $id)
     {
-        $data = $request->validate([
-            'status' => 'required|boolean',
-        ]);
-
+        $data = $request->validate(['status' => 'required|boolean']);
         $palette = ColorPalette::findOrFail($id);
 
-        // If status is being set to 1 and the current palette is not already active
-        if ($data['status'] && !$palette->status) {
-            $activeCount = ColorPalette::where('status', 1)->count();
-
-            if ($activeCount >= 6) {
-                return back()->withErrors(['status' => 'You can only have a maximum of 6 active color palettes.']);
-            }
+        if ($data['status'] && ! $palette->status
+            && ColorPalette::where('status', true)->count() >= ColorPalette::MAX_ACTIVE) {
+            return back()->withErrors(['status' => 'At most '.ColorPalette::MAX_ACTIVE.' themes can be on at once. Switch one off first.']);
+        }
+        if (! $data['status'] && $palette->is_default) {
+            return back()->withErrors(['status' => 'The default theme stays on. Make another theme the default first.']);
         }
 
         $palette->update(['status' => $data['status']]);
 
-        return redirect()->route('color-palettes')->with('success', 'Color palette status updated successfully.');
+        return redirect()->route('color-palettes')->with('success', $data['status'] ? 'Theme switched on.' : 'Theme switched off.');
+    }
+
+    /** The theme used when a preview and its client have none. Always switched on. */
+    public function makeDefault($id)
+    {
+        $palette = ColorPalette::findOrFail($id);
+        DB::transaction(function () use ($palette) {
+            ColorPalette::where('is_default', true)->update(['is_default' => false]);
+            $palette->update(['is_default' => true, 'status' => true]);
+        });
+
+        return redirect()->route('color-palettes')->with('success', "{$palette->name} is now the default theme.");
     }
 
     public function destroy($id)
     {
         $palette = ColorPalette::findOrFail($id);
-
-        foreach (
-            [
-                'feedbackTab_inactive_image',
-                'feedbackTab_active_image',
-                'rightSideTab_feedback_description_image',
-                'rightSideTab_color_palette_image',
-                'header_image'
-            ] as $field
-        ) {
-            if ($palette[$field]) {
-                $filePath = public_path($palette[$field]);
-                if (file_exists($filePath)) {
-                    @unlink($filePath);
-                }
-            }
+        if ($palette->is_default) {
+            return back()->withErrors(['status' => 'The default theme cannot be deleted. Make another theme the default first.']);
         }
 
+        // Clients and previews using it fall back to the default theme (FKs set NULL).
         $palette->delete();
 
-        return redirect()->route('color-palettes')->with('success', 'Color palette deleted successfully.');
+        return redirect()->route('color-palettes')->with('success', 'Theme deleted.');
     }
 }

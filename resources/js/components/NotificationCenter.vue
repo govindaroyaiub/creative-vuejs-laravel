@@ -12,6 +12,11 @@ import {
 import { Bell, Trash2, Loader2, Inbox, Sparkles, Folder, MessageSquare, Package, Image, CheckCircle, XCircle, ListChecks, UserMinus, LayoutGrid } from 'lucide-vue-next';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
+const props = defineProps<{
+    /** Replaces the bell button's look (e.g. the Update2 top bar's tokens). */
+    triggerClass?: string | undefined;
+}>();
+
 const page = usePage<SharedData>();
 
 const {
@@ -103,15 +108,23 @@ const getNotificationStyle = (type: string) => {
         case 'feedback_created':
             return { icon: MessageSquare, color: 'text-black dark:text-white', bgColor: 'bg-white dark:bg-black border border-[#CCCCCC] dark:border-[#333333]', borderColor: 'border-l-black dark:border-l-white', label: 'Feedback' };
         case 'feedback_approved':
-            return { icon: CheckCircle, color: 'text-black dark:text-white', bgColor: 'bg-white dark:bg-black border border-[#CCCCCC] dark:border-[#333333]', borderColor: 'border-l-black dark:border-l-white', label: 'Approved' };
+            return { icon: CheckCircle, color: 'text-black dark:text-white', bgColor: 'bg-white dark:bg-black border border-[#CCCCCC] dark:border-[#333333]', borderColor: 'border-l-black dark:border-l-white', label: 'Delivered' };
         case 'feedback_disapproved':
-            return { icon: XCircle, color: 'text-[#D71921]', bgColor: 'bg-white dark:bg-black border border-[#D71921]', borderColor: 'border-l-[#D71921]', label: 'Disapproved' };
+            return { icon: XCircle, color: 'text-[#D71921]', bgColor: 'bg-white dark:bg-black border border-[#D71921]', borderColor: 'border-l-[#D71921]', label: 'Withdrawn' };
         case 'feedback_set_created':
             return { icon: Package, color: 'text-black dark:text-white', bgColor: 'bg-white dark:bg-black border border-[#CCCCCC] dark:border-[#333333]', borderColor: 'border-l-black dark:border-l-white', label: 'Set' };
         case 'version_created':
             return { icon: Sparkles, color: 'text-black dark:text-white', bgColor: 'bg-white dark:bg-black border border-[#CCCCCC] dark:border-[#333333]', borderColor: 'border-l-black dark:border-l-white', label: 'Version' };
         case 'asset_created':
             return { icon: Image, color: 'text-black dark:text-white', bgColor: 'bg-white dark:bg-black border border-[#CCCCCC] dark:border-[#333333]', borderColor: 'border-l-black dark:border-l-white', label: 'Asset' };
+        case 'comment_created':
+            return { icon: MessageSquare, color: 'text-black dark:text-white', bgColor: 'bg-white dark:bg-black border border-[#CCCCCC] dark:border-[#333333]', borderColor: 'border-l-black dark:border-l-white', label: 'Comment' };
+        case 'round_approved':
+            return { icon: CheckCircle, color: 'text-emerald-600', bgColor: 'bg-white dark:bg-black border border-emerald-500/40', borderColor: 'border-l-emerald-500', label: 'Approved' };
+        case 'round_withdrawn':
+            return { icon: XCircle, color: 'text-amber-600', bgColor: 'bg-white dark:bg-black border border-amber-500/40', borderColor: 'border-l-amber-500', label: 'Withdrawn' };
+        case 'round_issue_reported':
+            return { icon: XCircle, color: 'text-[#D71921]', bgColor: 'bg-white dark:bg-black border border-[#D71921]', borderColor: 'border-l-[#D71921]', label: 'Issue' };
         case 'task_assigned':
             return { icon: ListChecks, color: 'text-black dark:text-white', bgColor: 'bg-white dark:bg-black border border-[#CCCCCC] dark:border-[#333333]', borderColor: 'border-l-black dark:border-l-white', label: 'Task' };
         case 'task_left':
@@ -170,7 +183,7 @@ const filteredNotifications = computed(() => {
     <DropdownMenu v-if="hasNotificationPermission" :open="isOpen" @update:open="handleOpenChange">
         <DropdownMenuTrigger as-child>
             <Button variant="ghost" size="icon"
-                class="relative h-9 w-9 rounded-full border-2 border-[#CCCCCC] dark:border-[#333333] text-black dark:text-white hover:border-black dark:hover:border-white"
+                :class="['relative h-9 w-9 rounded-full', props.triggerClass ?? 'border-2 border-[#CCCCCC] dark:border-[#333333] text-black dark:text-white hover:border-black dark:hover:border-white']"
                 aria-label="Notifications">
                 <Bell class="h-5 w-5" />
                 <span v-if="unreadCount > 0"

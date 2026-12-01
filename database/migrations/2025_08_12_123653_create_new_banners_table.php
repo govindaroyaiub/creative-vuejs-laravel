@@ -16,6 +16,8 @@ return new class extends Migration
             $table->foreignId('version_id')->constrained('new_versions')->cascadeOnDelete();
             $table->string('name');
             $table->string('path');
+            // The static backup image delivered with an HTML5 banner.
+            $table->string('backup_path')->nullable();
             $table->foreignId('size_id')->constrained('banner_sizes')->cascadeOnDelete();
             $table->string('file_size');
             $table->unsignedInteger('position')->default(0);

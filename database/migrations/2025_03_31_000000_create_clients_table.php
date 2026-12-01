@@ -17,7 +17,9 @@ return new class extends Migration
             $table->string('website');
             $table->string('preview_url')->nullable();
             $table->string('logo');
-            $table->foreignId('color_palette_id')->constrained()->onDelete('cascade'); // foreign key to color_palettes
+            // Optional: without one the client uses the default theme. Deleting a
+            // theme must not delete its clients, hence null, not cascade.
+            $table->foreignId('color_palette_id')->nullable()->constrained()->nullOnDelete();
             $table->timestamps();
         });
     }

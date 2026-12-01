@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Jobs\SendCommentDigest;
+use App\Mail\CommentDigestMail;
+use App\Mail\CommentReplyMail;
+use App\Mail\RoundDecisionMail;
+use App\Models\Comment;
+use App\Models\Notification;
+use App\Services\GuestAuth;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Mail;
+
+uses(RefreshDatabase::class);
+
+require_once __DIR__.'/../../Helpers/review.php';
+
+beforeEach(function () {
+    Event::fake();
+    Mail::fake();
+});
+
+function asGuest(object $t, string $cookie)
+{
+    return $t->withCredentials()->withCookie(GuestAuth::COOKIE, $cookie);
+}
+
+it('rings the team bell for a client comment, and counts up instead of piling up', function () {
+    Bus::fake([SendCommentDigest::class]);
+    $t = reviewTree();
+    $staff = staffUser();
+    [$guest, $cookie] = verifiedGuest();
+
+    asGuest($this, $cookie)->postJson("/previews/{$t['preview']->id}/comments", commentOn($t))->assertCreated();
+    asGuest($this, $cookie)->postJson("/previews/{$t['preview']->id}/comments", commentOn($t, ['body' => 'And the CTA']))->assertCreated();
+
+    $bell = Notification::where('user_id', $staff->id)->where('type', 'comment_created')->get();
+    expect($bell)->toHaveCount(1)
+        ->and($bell[0]->message)->toBe('Sarah (talpa.nl) left 2 comments on Round 1')
+        ->and($bell[0]->guest_id)->toBe($guest->id)
+        ->and($bell[0]->link)->toContain("round={$t['round']->id}")
+        ->and($bell[0]->link)->toContain('asset=banner%3A'.$t['banner']->id);
+
+    Bus::assertDispatchedTimes(SendCommentDigest::class, 2);
+});
+
+it('does not ring the bell for the team\'s own comments', function () {
+    Bus::fake([SendCommentDigest::class]);
+    $t = reviewTree();
+    $staff = staffUser();
+    staffUser();
+
+    $this->actingAs($staff)->postJson("/previews/{$t['preview']->id}/comments", commentOn($t))->assertCreated();
+
+    expect(Notification::where('type', 'comment_created')->count())->toBe(0);
+    Bus::assertNotDispatched(SendCommentDigest::class);
+});
+
+it('emails one digest once the client goes quiet', function () {
+    $t = reviewTree();
+    [$guest] = verifiedGuest();
+    Comment::create(commentOn($t) + ['preview_id' => $t['preview']->id, 'guest_id' => $guest->id]);
+
+    // still within the quiet window: nothing yet
+    (new SendCommentDigest($t['round']->id))->handle(app(\App\Services\ReviewNotifier::class));
+    Mail::assertNothingSent();
+
+    $this->travel(11)->minutes();
+    (new SendCommentDigest($t['round']->id))->handle(app(\App\Services\ReviewNotifier::class));
+    Mail::assertSent(CommentDigestMail::class, fn ($m) => $m->hasTo($t['preview']->uploader->email) && count($m->items) === 1);
+
+    // the same comments are not sent twice
+    (new SendCommentDigest($t['round']->id))->handle(app(\App\Services\ReviewNotifier::class));
+    Mail::assertSent(CommentDigestMail::class, 1);
+});
+
+it('emails the client when the team replies to their comment', function () {
+    $t = reviewTree();
+    [$guest] = verifiedGuest();
+    $root = Comment::create(commentOn($t) + ['preview_id' => $t['preview']->id, 'guest_id' => $guest->id]);
+
+    $this->actingAs(staffUser())
+        ->postJson("/previews/{$t['preview']->id}/comments", commentOn($t, ['parent_id' => $root->id, 'body' => 'Done, logo is bigger']))
+        ->assertCreated();
+
+    Mail::assertQueued(CommentReplyMail::class, fn ($m) => $m->hasTo('sarah@talpa.nl') && $m->reply === 'Done, logo is bigger');
+});
+
+it('tells the team right away when the client approves', function () {
+    $t = reviewTree();
+    $staff = staffUser();
+    [, $cookie] = verifiedGuest();
+
+    asGuest($this, $cookie)->postJson("/review/rounds/{$t['round']->id}/approve", ['note' => 'Go'])->assertOk();
+
+    expect(Notification::where('user_id', $staff->id)->where('type', 'round_approved')->value('message'))
+        ->toBe('Sarah (talpa.nl) approved Round 1 of Banners: “Go”');
+    Mail::assertQueued(RoundDecisionMail::class, fn ($m) => $m->hasTo($t['preview']->uploader->email) && $m->title === 'Round approved');
+});

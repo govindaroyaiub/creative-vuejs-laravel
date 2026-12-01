@@ -60,7 +60,7 @@ const types: { value: AssetType; icon: any; label: string; hint: string }[] = [
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport defer to="#update2-overlays">
     <Transition name="fade">
       <div
         v-if="open"

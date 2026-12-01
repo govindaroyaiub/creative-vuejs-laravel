@@ -10,6 +10,7 @@ import Inspector from './Update2/Inspector.vue'
 import NewCategoryModal from './Update2/modals/NewCategoryModal.vue'
 import ChangesSidebar from './Update2/ChangesSidebar.vue'
 import { createPreviewTree, isDbId, type AssetType } from './Update2/usePreviewTree'
+import { loadViewerSelection, urlSelection, type ViewerSelection } from '@/lib/viewer-selection'
 import { formatBulkEditErrors, renderProblemsHtml, type SaveProblem } from '@/lib/preview-save-errors'
 
 type Palette = {
@@ -78,17 +79,43 @@ provide('videoSizes', props.videoSizes)
 // On first load the category's active Round (the one clients see in the
 // viewer) is opened all the way down; other Rounds stay closed. After a save,
 // whatever the user collapsed stays collapsed.
-const selectActiveCategory = (openAll = false) => {
+//
+// First load opens what this person was last looking at: ?project=&round= in
+// the URL, else their last pick in the viewer in this browser
+// (lib/viewer-selection), else the team default (is_active).
+const selectActiveCategory = (openAll = false, pick: ViewerSelection | null = null) => {
+  const cats = tree.preview.categories || []
   const cat =
-    tree.preview.categories?.find((c: any) => c.is_active) ||
-    tree.preview.categories?.[0]
+    (pick ? cats.find((c: any) => c.id === pick.project) : null) ||
+    cats.find((c: any) => c.is_active) ||
+    cats[0]
   if (cat) {
     tree.select({ kind: 'category', id: cat.id })
     tree.expandPathTo({ kind: 'category', id: cat.id })
-    if (openAll) tree.expandActiveRound(cat.id)
+    if (openAll) tree.expandActiveRound(cat.id, pick && pick.project === cat.id ? pick.round : undefined)
   }
 }
 selectActiveCategory(true)
+
+// The person's own pick needs the browser (URL, localStorage), so it is
+// applied after mount; the server render keeps the team default.
+onMounted(() => {
+  const pick = urlSelection() ?? loadViewerSelection(props.preview_id || tree.preview.id)
+  if (pick && tree.preview.categories?.some((c: any) => c.id === pick.project)) {
+    tree.expanded.value = new Set() // only the picked project open, not the default too
+    selectActiveCategory(true, pick)
+  }
+
+  // From a comment notification: ?asset=banner:12 selects that creative.
+  const [assetType, assetId] = (new URLSearchParams(window.location.search).get('asset') || '').split(':')
+  if (assetType && Number(assetId)) {
+    const sel = { kind: 'asset', assetType, id: Number(assetId) } as any
+    if (tree.findPath(sel).asset) {
+      tree.select(sel)
+      tree.expandPathTo(sel)
+    }
+  }
+})
 
 const showSidebar = ref(true)
 const showChanges = ref(false)
@@ -333,8 +360,14 @@ const onCreateCategory = (value: { name: string; type: AssetType }) => {
   tree.addCategory(value.name, value.type)
 }
 
+/** Open the viewer on the project + round being edited. */
 const goToPreview2 = () => {
-  window.open(`/previews/show2/${props.preview_slug || tree.preview.slug}`, '_blank')
+  const path = tree.selection.value ? tree.findPath(tree.selection.value) : {}
+  const q = new URLSearchParams()
+  if (path.category && isDbId(path.category.id)) q.set('project', String(path.category.id))
+  if (path.feedback && isDbId(path.feedback.id)) q.set('round', String(path.feedback.id))
+  const qs = q.toString()
+  window.open(`/previews/show2/${props.preview_slug || tree.preview.slug}${qs ? `?${qs}` : ''}`, '_blank')
 }
 
 const goToEditInfo = () => {
@@ -424,6 +457,13 @@ onBeforeUnmount(() => {
     </div>
 
     <NewCategoryModal v-model:open="showNewCategory" @create="onCreateCategory" />
+
+    <!-- Every Update2 pop-up teleports here (UPDATE2_OVERLAYS), not to <body>:
+         inside the root they inherit the theme's --p2-* variables, which they
+         lose outside it (that is how the deliver wizard's Next went white on
+         white). `position: fixed` still covers the viewport: the root has no
+         transform or filter. -->
+    <div id="update2-overlays" />
   </div>
 </template>
 

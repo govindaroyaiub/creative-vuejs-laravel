@@ -5,6 +5,7 @@ import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 dayjs.extend(relativeTime)
 import type { PreviewTree } from './usePreviewTree'
+import { SUBJECT_LABELS, emptyLookups, fieldChanges, isNoise, type Lookups } from './historyFormat'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
@@ -36,6 +37,8 @@ const meta = ref<PageMeta | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
 const page = ref(1)
+/** Names for the ids in the loaded rows; merged as pages load. */
+const lookups = ref<Lookups>(emptyLookups())
 
 const previewId = computed<number | null>(() => {
   const id = (tree.preview as any)?.id
@@ -55,6 +58,15 @@ async function fetchPage(p: number, append = false) {
     const data = await res.json()
     const next: ActivityRow[] = data.data || []
     rows.value = append ? rows.value.concat(next) : next
+    const l: Partial<Lookups> = data.lookups || {}
+    const base = append ? lookups.value : emptyLookups()
+    lookups.value = {
+      users: { ...base.users, ...(l.users || {}) },
+      clients: { ...base.clients, ...(l.clients || {}) },
+      palettes: { ...base.palettes, ...(l.palettes || {}) },
+      bannerSizes: { ...base.bannerSizes, ...(l.bannerSizes || {}) },
+      videoSizes: { ...base.videoSizes, ...(l.videoSizes || {}) },
+    }
     meta.value = {
       current_page: data.current_page,
       last_page: data.last_page,
@@ -88,24 +100,13 @@ watch(() => props.open, (isOpen) => {
 // Display helpers
 // ---------------------------------------------------------------------
 
-const SUBJECT_LABELS: Record<string, string> = {
-  'App\\Models\\newPreview': 'Preview',
-  'App\\Models\\newCategory': 'Category',
-  'App\\Models\\newFeedback': 'Feedback',
-  'App\\Models\\newFeedbackSet': 'Set',
-  'App\\Models\\newVersion': 'Version',
-  'App\\Models\\newBanner': 'Banner',
-  'App\\Models\\newVideo': 'Video',
-  'App\\Models\\newSocial': 'Social',
-  'App\\Models\\newGif': 'Gif',
-}
 
 const subjectKind = (row: ActivityRow): string =>
   (row.subject_type && SUBJECT_LABELS[row.subject_type]) || 'Item'
 
 const subjectLabel = (row: ActivityRow): string => {
   const attrs = row.properties?.attributes || row.properties?.old || {}
-  return (attrs as any).name || `${subjectKind(row)} #${row.subject_id ?? '?'}`
+  return (attrs as any).name || `unnamed ${subjectKind(row).toLowerCase()}`
 }
 
 const verb = (description: string): string => {
@@ -131,28 +132,7 @@ const verbIcon = (description: string) => {
   return Pencil
 }
 
-const formatValue = (v: any): string => {
-  if (v == null || v === '') return '—'
-  if (typeof v === 'object') return JSON.stringify(v)
-  const s = String(v)
-  return s.length > 60 ? s.slice(0, 60) + '…' : s
-}
-
-// Field-level diff inferred from Spatie's properties.{old,attributes}.
-// Only attributes that actually changed are returned.
-function fieldDiffs(row: ActivityRow): Array<{ name: string; before: any; after: any }> {
-  if ((row.description || '').toLowerCase() !== 'updated') return []
-  const oldAttrs = row.properties?.old || {}
-  const newAttrs = row.properties?.attributes || {}
-  const out: Array<{ name: string; before: any; after: any }> = []
-  for (const k of Object.keys(newAttrs)) {
-    if (k === 'updated_at' || k === 'created_at') continue
-    if ((oldAttrs as any)[k] !== (newAttrs as any)[k]) {
-      out.push({ name: k, before: (oldAttrs as any)[k], after: (newAttrs as any)[k] })
-    }
-  }
-  return out
-}
+const changes = (row: ActivityRow) => fieldChanges(row, lookups.value)
 
 // Group consecutive rows that share a batch_uuid into one collapsible event.
 // Order is preserved; rows without a batch are shown standalone.
@@ -168,6 +148,8 @@ const groups = computed<Group[]>(() => {
   const out: Group[] = []
   let current: Group | null = null
   for (const r of rows.value) {
+    // "Updated" rows that only touched bookkeeping (timestamps, is_active…).
+    if (isNoise(r, lookups.value)) continue
     const causer = r.causer?.name || 'System'
     if (r.batch_uuid && current && current.batchUuid === r.batch_uuid) {
       current.rows.push(r)
@@ -196,33 +178,25 @@ function toggleGroup(key: string) {
 // the group), so this is safe — but TS can't narrow that on indexed access.
 const firstRow = (g: Group): ActivityRow => g.rows[0]!
 
-const KIND_TO_NODE_KIND: Record<string, 'category' | 'feedback' | 'set' | 'version' | 'asset'> = {
-  Category: 'category',
-  Feedback: 'feedback',
-  Set: 'set',
-  Version: 'version',
-  Banner: 'asset',
-  Video: 'asset',
-  Social: 'asset',
-  Gif: 'asset',
-}
-
-const KIND_TO_ASSET_TYPE: Record<string, 'banner' | 'video' | 'social' | 'gif'> = {
-  Banner: 'banner',
-  Video: 'video',
-  Social: 'social',
-  Gif: 'gif',
+const NODE_BY_TYPE: Record<string, { kind: 'category' | 'feedback' | 'set' | 'version' | 'asset'; assetType?: 'banner' | 'video' | 'social' | 'gif' }> = {
+  'App\\Models\\newCategory': { kind: 'category' },
+  'App\\Models\\newFeedback': { kind: 'feedback' },
+  'App\\Models\\newFeedbackSet': { kind: 'set' },
+  'App\\Models\\newVersion': { kind: 'version' },
+  'App\\Models\\newBanner': { kind: 'asset', assetType: 'banner' },
+  'App\\Models\\newVideo': { kind: 'asset', assetType: 'video' },
+  'App\\Models\\newSocial': { kind: 'asset', assetType: 'social' },
+  'App\\Models\\newGif': { kind: 'asset', assetType: 'gif' },
 }
 
 // Best-effort jump to the still-existing tree node when a row is clicked.
 function onRowClick(row: ActivityRow) {
   if (!row.subject_id) return
   if ((row.description || '').toLowerCase() === 'deleted') return
-  const kindLabel = subjectKind(row)
-  const nodeKind = KIND_TO_NODE_KIND[kindLabel]
-  if (!nodeKind) return
-  const sel: any = { kind: nodeKind, id: row.subject_id }
-  if (nodeKind === 'asset') sel.assetType = KIND_TO_ASSET_TYPE[kindLabel]
+  const node = row.subject_type ? NODE_BY_TYPE[row.subject_type] : undefined
+  if (!node) return
+  const sel: any = { kind: node.kind, id: row.subject_id }
+  if (node.assetType) sel.assetType = node.assetType
   // Verify the node is still in the live tree before selecting.
   if (tree.findPath(sel).category) {
     tree.select(sel)
@@ -328,13 +302,15 @@ const relTime = (iso: string) => {
                 <p class="text-[11px] text-[var(--p2-text-subtle)]" :title="firstRow(g).created_at">
                   {{ relTime(firstRow(g).created_at) }}
                 </p>
-                <ul v-if="fieldDiffs(firstRow(g)).length" class="mt-1 space-y-0.5">
-                  <li v-for="f in fieldDiffs(firstRow(g))" :key="f.name"
-                    class="p2-mono text-[11px] text-[var(--p2-text-muted)]">
-                    <span class="text-[var(--p2-text-subtle)]">{{ f.name }}:</span>
-                    <span class="text-[var(--p2-text-subtle)] line-through">{{ formatValue(f.before) }}</span>
-                    <span class="mx-1 text-[var(--p2-text-subtle)]">→</span>
-                    <span class="text-[var(--p2-text)]">{{ formatValue(f.after) }}</span>
+                <ul v-if="changes(firstRow(g)).length" class="mt-1 space-y-0.5">
+                  <li v-for="f in changes(firstRow(g))" :key="f.key" class="text-[11px] text-[var(--p2-text-muted)]">
+                    <span class="text-[var(--p2-text-subtle)]">{{ f.label }}:</span>
+                    <template v-if="f.text"> {{ f.text }}</template>
+                    <template v-else>
+                      <span class="text-[var(--p2-text-subtle)] line-through">{{ f.before }}</span>
+                      <span class="mx-1 text-[var(--p2-text-subtle)]">→</span>
+                      <span class="text-[var(--p2-text)]">{{ f.after }}</span>
+                    </template>
                   </li>
                 </ul>
               </div>
@@ -353,13 +329,15 @@ const relTime = (iso: string) => {
                     <button type="button" @click.stop="onRowClick(r)"
                       class="ml-1 underline underline-offset-2 transition-colors duration-200 ease-p2-expo hover:text-[var(--p2-accent)]">{{ subjectLabel(r) }}</button>
                   </p>
-                  <ul v-if="fieldDiffs(r).length" class="mt-0.5 space-y-0.5">
-                    <li v-for="f in fieldDiffs(r)" :key="f.name"
-                      class="p2-mono text-[11px] text-[var(--p2-text-muted)]">
-                      <span class="text-[var(--p2-text-subtle)]">{{ f.name }}:</span>
-                      <span class="text-[var(--p2-text-subtle)] line-through">{{ formatValue(f.before) }}</span>
-                      <span class="mx-1 text-[var(--p2-text-subtle)]">→</span>
-                      <span class="text-[var(--p2-text)]">{{ formatValue(f.after) }}</span>
+                  <ul v-if="changes(r).length" class="mt-0.5 space-y-0.5">
+                    <li v-for="f in changes(r)" :key="f.key" class="text-[11px] text-[var(--p2-text-muted)]">
+                      <span class="text-[var(--p2-text-subtle)]">{{ f.label }}:</span>
+                      <template v-if="f.text"> {{ f.text }}</template>
+                      <template v-else>
+                        <span class="text-[var(--p2-text-subtle)] line-through">{{ f.before }}</span>
+                        <span class="mx-1 text-[var(--p2-text-subtle)]">→</span>
+                        <span class="text-[var(--p2-text)]">{{ f.after }}</span>
+                      </template>
                     </li>
                   </ul>
                 </div>

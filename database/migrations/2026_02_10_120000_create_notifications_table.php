@@ -21,6 +21,7 @@ return new class extends Migration
             $table->string('link')->nullable(); // URL to the related resource
             $table->foreignId('preview_id')->nullable()->constrained('new_previews')->onDelete('cascade');
             $table->foreignId('actor_id')->nullable()->constrained('users')->onDelete('set null'); // Who created the item
+            $table->foreignId('guest_id')->nullable()->constrained('guests')->nullOnDelete(); // ...or a viewer guest
             $table->boolean('is_read')->default(false);
             $table->timestamp('read_at')->nullable();
             $table->timestamps();

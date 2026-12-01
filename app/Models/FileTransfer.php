@@ -19,7 +19,33 @@ class FileTransfer extends Model
     protected static $logAttributes = ['*']; // logs all attributes
     protected static $logName = 'File Transfer'; // name for this log
 
-    protected $fillable = ['slug', 'name', 'client', 'user_id', 'file_path']; // Ensure 'user_id' is fillable
+    protected $fillable = ['slug', 'name', 'client', 'user_id', 'file_path', 'preview_id', 'feedback_id', 'options']; // Ensure 'user_id' is fillable
+
+    protected $casts = ['options' => 'array'];
+
+    /** Files of a transfer built from a preview round (newer transfers). */
+    public function items()
+    {
+        return $this->hasMany(FileTransferItem::class)->orderBy('position');
+    }
+
+    /**
+     * Deleting a transfer removes its files: the listed ones, and for transfers
+     * built from a preview round the whole "Transfer Files/{slug}" folder.
+     * (Banner backups are not touched: they belong to the banner, for reuse.)
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (FileTransfer $t) {
+            foreach (array_filter(explode(',', (string) $t->file_path)) as $rel) {
+                $full = \App\Support\Media::path(trim($rel));
+                if (is_file($full)) @unlink($full);
+            }
+            if ($t->slug && is_dir(\App\Support\Media::path('Transfer Files/'.$t->slug))) {
+                \Illuminate\Support\Facades\File::deleteDirectory(\App\Support\Media::path('Transfer Files/'.$t->slug));
+            }
+        });
+    }
 
     // Define the relationship
     public function user()

@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted, provide, readonly } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import axios from 'axios'
+import { saveViewerSelection } from '@/lib/viewer-selection'
 
 import PreviewTopBar from './Show2/PreviewTopBar.vue'
 import { useMediaQuery } from '@vueuse/core'
@@ -41,6 +42,8 @@ const props = defineProps<{
   previewId: number | string
   isAuthenticated: boolean
   initialPayload?: any
+  /** Who is looking (user / verified guest); names the viewer in "who's here". */
+  viewer?: { label: string } | null | undefined
 }>()
 
 const DEFAULT_PALETTE = {
@@ -165,6 +168,10 @@ const onIntroOpenChange = (v: boolean) => {
 }
 
 const initGuestName = () => {
+  if (props.viewer?.label) {
+    guestName.value = props.viewer.label
+    return
+  }
   let name = localStorage.getItem('guest_name')
   if (!name) {
     name = 'Guest-' + Math.floor(Math.random() * 10000)
@@ -209,12 +216,16 @@ const initialLoad = async () => {
   if (props.initialPayload) {
     applyAjaxPayload(props.initialPayload)
     isInitialLoading.value = false
+    rememberSelection()
     return
   }
   const epoch = ++activeEpoch
   isInitialLoading.value = true
   try {
-    const res = await axios.get(`/preview/renderCategories/${props.previewId}`)
+    const q = new URLSearchParams(window.location.search)
+    const res = await axios.get(`/preview/renderCategories/${props.previewId}`, {
+      params: { project: q.get('project') || undefined, round: q.get('round') || undefined },
+    })
     if (epoch !== activeEpoch) return
     applyAjaxPayload(res.data)
   } catch (e) {
@@ -226,15 +237,40 @@ const initialLoad = async () => {
   }
 }
 
+/**
+ * The viewer's own project/round lives in the URL (?project=&round=), so a
+ * reload or a shared link opens the same place. Picking one never changes the
+ * preview for anyone else: the server only answers with that selection.
+ */
+const syncUrl = () => {
+  const url = new URL(window.location.href)
+  if (activeCategory.value?.id) url.searchParams.set('project', String(activeCategory.value.id))
+  if (activeFeedback.value?.id) url.searchParams.set('round', String(activeFeedback.value.id))
+  else url.searchParams.delete('round')
+  window.history.replaceState(window.history.state, '', url)
+  rememberSelection()
+}
+
+/** For the Update page in this browser (lib/viewer-selection). */
+const rememberSelection = () => {
+  if (activeCategory.value?.id) {
+    saveViewerSelection(props.previewId, { project: activeCategory.value.id, round: activeFeedback.value?.id })
+  }
+}
+
+const loadSelection = (params: { project: number; round?: number }) =>
+  axios.get(`/preview/renderCategories/${props.previewId}`, { params })
+
 const onCategorySelect = async (categoryId: number) => {
   if (activeCategory.value?.id === categoryId) return
   const epoch = ++activeEpoch
   isAssetsLoading.value = true
   isSidebarOpen.value = false
   try {
-    const res = await axios.post(`/preview/updateActiveCategory/${categoryId}`)
+    const res = await loadSelection({ project: categoryId })
     if (epoch !== activeEpoch) return
     applyAjaxPayload(res.data)
+    syncUrl()
   } finally {
     if (epoch === activeEpoch) {
       isAssetsLoading.value = false
@@ -247,9 +283,12 @@ const onFeedbackSelect = async (feedbackId: number) => {
   const epoch = ++activeEpoch
   isAssetsLoading.value = true
   try {
-    const res = await axios.post(`/preview/updateActiveFeedback/${feedbackId}`)
+    const project = activeCategory.value?.id
+    if (!project) return
+    const res = await loadSelection({ project, round: feedbackId })
     if (epoch !== activeEpoch) return
     applyAjaxPayload(res.data)
+    syncUrl()
   } finally {
     if (epoch === activeEpoch) {
       isAssetsLoading.value = false
@@ -257,14 +296,32 @@ const onFeedbackSelect = async (feedbackId: number) => {
   }
 }
 
+/**
+ * A viewer's theme pick is theirs alone: kept in this browser, per preview.
+ * The preview's own theme (set in Update2) stays the default for everyone.
+ */
+const themeKey = `preview-theme:${props.previewId}`
+
 const onThemeChange = (colorId: number) => {
-  // Apply locally for instant feedback; the request below just persists.
   const next = props.allColors.find((p) => p.id === colorId)
   if (next) currentPalette.value = next
   isPaletteOpen.value = false
-  axios.post(`/preview/${props.previewId}/change/theme/${colorId}`).catch((err) => {
-    console.error('Failed to persist theme change', err)
-  })
+  try {
+    if (colorId === props.palette?.id) localStorage.removeItem(themeKey)
+    else localStorage.setItem(themeKey, String(colorId))
+  } catch {
+    /* storage blocked: the pick just lasts for this visit */
+  }
+}
+
+const restoreTheme = () => {
+  try {
+    const saved = Number(localStorage.getItem(themeKey))
+    const pick = saved ? props.allColors.find((p) => p.id === saved) : null
+    if (pick) currentPalette.value = pick
+  } catch {
+    /* storage blocked */
+  }
 }
 
 const onLogout = (e: Event) => {
@@ -280,6 +337,7 @@ const onScroll = () => { isScrolled.value = window.scrollY > 32 }
 
 onMounted(async () => {
   initGuestName()
+  restoreTheme()
   // Read here rather than in the ref's initialiser: this component also renders
   // server-side, where there is no localStorage.
   try {
@@ -514,6 +572,8 @@ const themeStyle = computed(() => ({
   --p2-bg: #fafafa;
   --p2-surface: #ffffff;
   --p2-surface-muted: rgba(255, 255, 255, 0.85);
+  /* Behind creatives: solid and neutral in every theme (lib/palette-theme NEUTRAL_STAGE). */
+  --p2-stage: #f1f1f1;
   --p2-text: #18181b;
   --p2-text-muted: #71717a;
   --p2-text-subtle: #a1a1aa;
@@ -537,6 +597,7 @@ const themeStyle = computed(() => ({
   --p2-bg: #0B0B10;
   --p2-surface: #1E1E23;
   --p2-surface-muted: rgba(30, 30, 35, 0.45);
+  --p2-stage: #1b1b1d;
   --p2-text: #F8FAFC;
   --p2-text-muted: #94A3B8;
   --p2-text-subtle: #71717a;

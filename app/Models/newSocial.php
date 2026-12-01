@@ -47,7 +47,7 @@ class newSocial extends Model
             if (!$social->isDirty('path') || !$social->path) {
                 return;
             }
-            $file = public_path($social->path);
+            $file = \App\Support\Media::path($social->path);
             $info = is_file($file) ? @getimagesize($file) : false;
             $social->width = $info ? $info[0] : null;
             $social->height = $info ? $info[1] : null;

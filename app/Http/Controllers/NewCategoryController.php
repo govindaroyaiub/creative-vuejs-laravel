@@ -83,8 +83,8 @@ class NewCategoryController extends Controller
                     if (is_array($filePaths)) {
                         // Loop through each file and delete
                         foreach ($filePaths as $filePath) {
-                            // Construct the full path, prefixing with 'public/' and using public_path()
-                            $fullPath = public_path($filePath);
+                            // Full path on the media disk (App\Support\Media)
+                            $fullPath = \App\Support\Media::path($filePath);
 
                             // Check if the file exists and delete it
                             if (file_exists($fullPath)) {
@@ -109,7 +109,7 @@ class NewCategoryController extends Controller
             if ($folder) {
                 // If you store category folders by name or id, adjust this path
                 $categoryFolder = $folder . '/' . $category->id;
-                $fullPath = public_path($categoryFolder);
+                $fullPath = \App\Support\Media::path($categoryFolder);
                 if (is_dir($fullPath)) {
                     File::deleteDirectory($fullPath);
                 }
@@ -122,7 +122,7 @@ class NewCategoryController extends Controller
                             foreach ($version->banners as $banner) {
                                 // Delete banner folder/file
                                 if ($banner->path) {
-                                    $bannerPath = public_path($banner->path);
+                                    $bannerPath = \App\Support\Media::path($banner->path);
                                     if (is_dir($bannerPath)) {
                                         File::deleteDirectory($bannerPath);
                                     }
@@ -134,14 +134,14 @@ class NewCategoryController extends Controller
                             foreach ($version->videos as $video) {
                                 // Delete video file
                                 if ($folder && $video->path) {
-                                    $videoPath = public_path($video->path);
+                                    $videoPath = \App\Support\Media::path($video->path);
                                     if (file_exists($videoPath)) {
                                         @unlink($videoPath);
                                     }
                                 }
                                 // Delete companion banner file
                                 if ($folder && $video->companion_banner_path) {
-                                    $bannerPath = public_path($video->companion_banner_path);
+                                    $bannerPath = \App\Support\Media::path($video->companion_banner_path);
                                     if (file_exists($bannerPath)) {
                                         @unlink($bannerPath);
                                     }
@@ -153,7 +153,7 @@ class NewCategoryController extends Controller
                             foreach ($version->gifs as $gif) {
                                 // Delete gif image file
                                 if ($gif->path) {
-                                    $gifPath = public_path($gif->path);
+                                    $gifPath = \App\Support\Media::path($gif->path);
                                     if (file_exists($gifPath)) {
                                         @unlink($gifPath);
                                     }
@@ -165,7 +165,7 @@ class NewCategoryController extends Controller
                             foreach ($version->socials as $social) {
                                 // Delete social image file
                                 if ($folder && $social->path) {
-                                    $socialPath = public_path($social->path);
+                                    $socialPath = \App\Support\Media::path($social->path);
                                     if (file_exists($socialPath)) {
                                         @unlink($socialPath);
                                     }

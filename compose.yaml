@@ -3,6 +3,8 @@ x-php: &php
   build: ./docker/php
   volumes:
     - .:/var/www/html
+    # Upload limits (post_max_size etc.); edit the file, then restart the containers.
+    - ./docker/php/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
   environment: # these override .env inside containers only
     DB_HOST: mysql # service name = hostname on Docker's network
     DB_PORT: 3306
@@ -10,6 +12,15 @@ x-php: &php
     DB_USERNAME: creative
     DB_PASSWORD: secret
     REVERB_HOST: reverb # PHP sends events to the reverb container
+    # Local mail goes to Mailpit (fake inbox: http://localhost:8025), never out.
+    MAIL_MAILER: smtp
+    MAIL_HOST: mailpit
+    MAIL_PORT: 1025
+    MAIL_SCHEME: smtp
+    # php -S serves one request at a time; uploads now go through PHP (the
+    # access check), and an HTML5 banner is a dozen requests. Only the app
+    # container runs php -S, so this matters only there.
+    PHP_CLI_SERVER_WORKERS: 6
   depends_on:
     mysql:
       condition: service_healthy
@@ -25,7 +36,10 @@ services:
 
   queue:
     <<: *php
-    command: php artisan queue:listen --tries=1
+    # --timeout=0: listen times each job with the wall clock, so a laptop sleep
+    # looked like a 60s+ job and crashed the worker on wake.
+    command: php artisan queue:listen --tries=1 --timeout=0
+    restart: unless-stopped
 
   reverb:
     <<: *php
@@ -55,6 +69,10 @@ services:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
       interval: 5s
       retries: 20
+
+  mailpit: # Fake inbox for local email (guest codes, digests) -> http://localhost:8025
+    image: axllent/mailpit:v1.21
+    ports: ["8025:8025", "1025:1025"]
 
   phpmyadmin: # MySQL web UI -> http://localhost:8081 (user: creative / secret, or root / root)
     image: phpmyadmin:5

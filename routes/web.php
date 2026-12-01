@@ -63,9 +63,8 @@ Route::middleware(['auth', 'verified', CheckUserPermission::class])->group(funct
     Route::get('/previews/update/{id}', [NewPreviewController::class, 'updatePreview'])->name('previews.update.all');
     Route::get('/previews/update2/{id}', [NewPreviewController::class, 'updatePreview2'])->name('previews.update2.all');
     // DEMO ONLY: review mode / comments / compare prototype for managers. Writes nothing.
-    Route::get('/previews/review/{slug}', \App\Http\Controllers\PreviewReviewDemoController::class)->name('previews.review.demo');
     // PROTOTYPE: the preview as a flow (journey of rounds, branching contents).
-    Route::get('/previews/flow/{slug}', \App\Http\Controllers\PreviewFlowController::class)->name('previews.flow');
+    Route::get('/previews/flow/{slug}', \App\Http\Controllers\PreviewFlowController::class)->middleware('noindex')->name('previews.flow');
     Route::post('/previews/{id}/bulk-edit', [NewPreviewController::class, 'bulkEdit'])->name('previews.bulkEdit');
     Route::get('/previews/{id}/activity', [NewPreviewController::class, 'activityLog'])->name('previews.activity-log');
 
@@ -74,6 +73,15 @@ Route::middleware(['auth', 'verified', CheckUserPermission::class])->group(funct
     // Also accept POST for approve to ensure multipart file uploads work reliably
     Route::post('/previews/feedback/approve/{id}', [NewFeedbackController::class, 'approve']);
     Route::put('/previews/feedback/disapprove/{id}', [NewFeedbackController::class, 'disapprove'])->name('previews.feedback.disapprove');
+    // Approve & deliver: transfer built from the round's stored files (Update page).
+    Route::get('/previews/feedback/{id}/delivery', [\App\Http\Controllers\DeliveryController::class, 'plan'])->name('previews.delivery.plan');
+    Route::post('/previews/feedback/{id}/deliver', [\App\Http\Controllers\DeliveryController::class, 'deliver'])->name('previews.delivery.deliver');
+    Route::post('/previews/banner/{id}/backup', [\App\Http\Controllers\DeliveryController::class, 'uploadBackup'])->name('previews.banner.backup');
+    // Round lifecycle (In review -> Approved -> Delivered); see App\Services\RoundLifecycle.
+    Route::get('/previews/feedback/{id}/status', [\App\Http\Controllers\DeliveryController::class, 'status'])->name('previews.round.status');
+    Route::post('/previews/feedback/{id}/mark-approved', [\App\Http\Controllers\DeliveryController::class, 'markApproved'])->name('previews.round.mark-approved');
+    Route::post('/previews/feedback/{id}/withdraw-approval', [\App\Http\Controllers\DeliveryController::class, 'withdrawApproval'])->name('previews.round.withdraw-approval');
+    Route::post('/previews/feedback/{id}/withdraw-delivery', [\App\Http\Controllers\DeliveryController::class, 'withdrawDelivery'])->name('previews.round.withdraw-delivery');
     Route::delete('/previews/feedback/delete/{id}', [NewFeedbackController::class, 'destroy'])->name('previews.feedback.delete');
     Route::delete('/previews/feedbackSet/delete/{id}', [NewFeedbackSetController::class, 'destroy'])->name('previews.feedback.set.delete');
     Route::delete('/previews/version/delete/{id}', [NewVersionController::class, 'destroy'])->name('previews.version.delete');
@@ -170,9 +178,11 @@ Route::middleware(['auth', 'verified', CheckUserPermission::class])->group(funct
 
     // Color palette routes start
     Route::get('/color-palettes', [ColorPaletteController::class, 'index'])->name('color-palettes');
+    Route::get('/color-palettes/wada', [ColorPaletteController::class, 'wada'])->name('color-palettes-wada');
     Route::post('/color-palettes/store', [ColorPaletteController::class, 'store'])->name('color-palettes-store');
     Route::put('/color-palettes-update/{id}', [ColorPaletteController::class, 'update'])->name('color-palettes-update');
     Route::put('/color-palettes-toggle-status/{id}', [ColorPaletteController::class, 'toggleStatus'])->name('color-palettes-toggle-status');
+    Route::put('/color-palettes-default/{id}', [ColorPaletteController::class, 'makeDefault'])->name('color-palettes-default');
     Route::delete('/color-palettes-delete/{id}', [ColorPaletteController::class, 'destroy'])->name('color-palettes-delete');
     // Color Palette Routes
 
@@ -279,8 +289,11 @@ Route::middleware(['auth', 'verified', CheckUserPermission::class])->group(funct
 
 });
 
-Route::get('/previews/show/{slug}', [newPreviewController::class, 'show'])->name('previews-show');
-Route::get('/previews/show2/{slug}', [newPreviewController::class, 'show2'])->name('previews-show-2');
+Route::get('/previews/show/{slug}', [newPreviewController::class, 'show'])->middleware('noindex')->name('previews-show');
+Route::get('/previews/show2/{slug}', [newPreviewController::class, 'show2'])->middleware('noindex')->name('previews-show-2');
+// The client viewer to be (replaces Show2). Same access rule as Show2: public
+// previews for anyone, `requires_login` previews after login.
+Route::get('/previews/review/{slug}', \App\Http\Controllers\PreviewReviewDemoController::class)->middleware('noindex')->name('previews.review.demo');
 
 // Preview-tree XHR endpoints used by Show2/Show. Each method gates
 // access by the preview's own `requires_login` flag, mirroring the
@@ -297,7 +310,6 @@ Route::get('/preview/renderVideos/{version_id}', [newPreviewApiController::class
 
 Route::post('/preview/updateActiveCategory/{id}', [newPreviewApiController::class, 'updateActiveCategory']);
 Route::post('/preview/updateActiveFeedback/{feedback_id}', [newPreviewApiController::class, 'updateActiveFeedback']);
-Route::post('/preview/{preview_id}/change/theme/{color_id}', [newPreviewApiController::class, 'changeTheme']);
 
 //preview axios requests end
 
@@ -306,7 +318,7 @@ Route::post('/preview/{preview_id}/change/theme/{color_id}', [newPreviewApiContr
 // the lower bits of its randomness.
 Route::get('/file-transfers-view/{slug}', [FileTransferController::class, 'show'])
     ->middleware('throttle:60,1')
-    ->name('file-transfers-view');
+    ->middleware('noindex')->name('file-transfers-view');
 
 // First-registration flow. The GET form is reachable via the welcome
 // link; the POST is throttled (5 attempts / 5 minutes / IP) and the
@@ -335,6 +347,30 @@ Route::middleware('auth')->group(function () {
 // values that an attacker could spam into the live-viewers list)
 // and the controller gates each call by the preview's requires_login
 // flag.
+// Preview uploads and transfer files, served only after the access check
+// (App\Http\Controllers\MediaFileController; files live in App\Support\Media).
+Route::get('/uploads/{path}', [\App\Http\Controllers\MediaFileController::class, 'upload'])
+    ->where('path', '(banners|gifs|socials|videos)/.+')->name('media.upload');
+Route::get('/Transfer Files/{path}', [\App\Http\Controllers\MediaFileController::class, 'transfer'])
+    ->where('path', '.+')->name('media.transfer');
+
+// Viewer: comments on creatives and the client's round actions (App\Http\Controllers\ReviewController).
+// Same access as the viewer page; writing needs a user or a verified guest.
+Route::get('/previews/{previewId}/comments', [\App\Http\Controllers\ReviewController::class, 'index'])->whereNumber('previewId')->name('review.comments');
+Route::post('/previews/{previewId}/comments', [\App\Http\Controllers\ReviewController::class, 'store'])->whereNumber('previewId')->name('review.comments.store');
+Route::post('/comments/{id}/resolve', [\App\Http\Controllers\ReviewController::class, 'resolve'])->name('review.comments.resolve');
+Route::post('/comments/{id}/reopen', [\App\Http\Controllers\ReviewController::class, 'reopen'])->name('review.comments.reopen');
+Route::get('/review/rounds/{id}', [\App\Http\Controllers\ReviewController::class, 'round'])->name('review.round');
+Route::post('/review/rounds/{id}/approve', [\App\Http\Controllers\ReviewController::class, 'approve'])->name('review.round.approve');
+Route::post('/review/rounds/{id}/withdraw', [\App\Http\Controllers\ReviewController::class, 'withdraw'])->name('review.round.withdraw');
+Route::post('/review/rounds/{id}/report-issue', [\App\Http\Controllers\ReviewController::class, 'reportIssue'])->name('review.round.report');
+
+// Viewer guests: name + email, proved by an emailed code (App\Services\GuestAuth).
+Route::get('/guest/me', [\App\Http\Controllers\GuestController::class, 'me'])->name('guest.me');
+Route::post('/guest/code', [\App\Http\Controllers\GuestController::class, 'requestCode'])->name('guest.code');
+Route::post('/guest/verify', [\App\Http\Controllers\GuestController::class, 'verify'])->name('guest.verify');
+Route::post('/guest/logout', [\App\Http\Controllers\GuestController::class, 'logout'])->name('guest.logout');
+
 Route::get('/get-viewers/{page_id}', [PreviewTrackerController::class, 'getViewers'])
     ->middleware('throttle:120,1');
 Route::post('/track-viewer', [PreviewTrackerController::class, 'trackViewers'])

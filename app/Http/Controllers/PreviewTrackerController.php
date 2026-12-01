@@ -113,7 +113,7 @@ class PreviewTrackerController extends Controller
                         ->selectRaw('COUNT(*)')
                         ->join('new_categories', 'new_feedback.category_id', '=', 'new_categories.id')
                         ->whereColumn('new_categories.preview_id', 'new_previews.id')
-                        ->where('new_feedback.is_approved', true);
+                        ->where('new_feedback.is_delivered', true);
                 },
                 'last_feedback_updated_at' => function ($q) {
                     $q->from('new_feedback')

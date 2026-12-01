@@ -93,7 +93,7 @@ class NewBannerController extends Controller
             if ($request->hasFile('file')) {
                 // Delete previous banner folder
                 if ($banner->path) {
-                    $oldPath = public_path($banner->path);
+                    $oldPath = \App\Support\Media::path($banner->path);
                     if (is_dir($oldPath)) {
                         File::deleteDirectory($oldPath);
                     }
@@ -101,7 +101,7 @@ class NewBannerController extends Controller
 
                 $previewName = SafeName::segment($banner->version->feedbackset->feedback->category->preview->name ?? null, 'banner');
                 $uniqueSuffix = uniqid('_');
-                $uploadDir = public_path("uploads/banners");
+                $uploadDir = \App\Support\Media::path("uploads/banners");
                 if (!is_dir($uploadDir)) {
                     mkdir($uploadDir, 0777, true);
                 }
@@ -154,7 +154,7 @@ class NewBannerController extends Controller
 
             // Delete the folder from the path
             if ($banner->path) {
-                $bannerPath = public_path($banner->path);
+                $bannerPath = \App\Support\Media::path($banner->path);
                 if (is_dir($bannerPath)) {
                     File::deleteDirectory($bannerPath);
                 }
@@ -175,7 +175,7 @@ class NewBannerController extends Controller
     {
         $banner = newBanner::findOrFail($id);
         $this->authorizeBanner($banner);
-        $folderPath = public_path($banner->path);
+        $folderPath = \App\Support\Media::path($banner->path);
 
         // Ensure trailing slash
         if (substr($folderPath, -1) !== DIRECTORY_SEPARATOR) {
@@ -188,7 +188,8 @@ class NewBannerController extends Controller
 
         // Create a temporary zip file
         $zipFileName = 'banner_' . basename($folderPath) . '.zip';
-        $zipFilePath = public_path($zipFileName);
+        \Illuminate\Support\Facades\File::ensureDirectoryExists(storage_path('app/tmp'));
+        $zipFilePath = storage_path('app/tmp/'.$zipFileName);
 
         $zip = new \ZipArchive;
         if ($zip->open($zipFilePath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) === true) {

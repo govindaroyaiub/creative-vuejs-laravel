@@ -17,8 +17,9 @@ use Inertia\Inertia;
  * versions across rounds. Comments and approvals in the prototype live in the
  * browser only; this controller writes nothing.
  *
- * Staff only (inside the auth + permission group). Safe to delete together with
- * resources/js/pages/Previews/Review.vue and Previews/Review/.
+ * Public with the same rule as Show2: anyone for a public preview, logged-in
+ * users for a `requires_login` one. Guests identify themselves (name + emailed
+ * code) only when they comment or approve; see App\Services\GuestAuth.
  */
 class PreviewReviewDemoController extends Controller
 {
@@ -28,24 +29,36 @@ class PreviewReviewDemoController extends Controller
             ->where('slug', $slug)
             ->firstOrFail();
 
-        $palette = ColorPalette::find($preview->color_palette_id);
+        if ($preview->requires_login && ! Auth::check()) {
+            \Illuminate\Support\Facades\Session::put('preview_redirect_after_login', route('previews.review.demo', $slug));
 
-        $allColors = ColorPalette::where('status', 1)
-            ->select('id', 'name', 'primary', 'secondary', 'tertiary', 'quaternary', 'quinary', 'senary', 'septenary')
-            ->get();
+            return Inertia::render('Previews/Login', ['preview_id' => $preview->id]);
+        }
 
-        $authUserClientName = Client::select(['id', 'name'])->find(Auth::user()->client_id)?->name ?? 'Unknown';
+        $palette = $preview->themePalette();
+
+        $allColors = ColorPalette::where('status', 1)->orderBy('id')->get()->map(fn ($c) => $c->toViewArray());
+
+        $authUserClientName = Auth::check()
+            ? (Client::select(['id', 'name'])->find(Auth::user()->client_id)?->name ?? 'Unknown')
+            : 'guest';
 
         return Inertia::render('Previews/Review', [
             'preview'            => $preview,
             'client'             => Client::select(['id', 'name', 'logo'])->find($preview->client_id),
             'headerLogo'         => Client::select(['id', 'name', 'logo'])->find($preview->header_logo_id),
-            'palette'            => $palette?->only(['id', 'name', 'primary', 'secondary', 'tertiary', 'quaternary', 'quinary', 'senary', 'septenary']),
+            'palette'            => $palette?->toViewArray(),
             'allColors'          => $allColors,
             'authUserClientName' => $authUserClientName,
             'previewId'          => $preview->id,
-            'isAuthenticated'    => true,
-            'initialPayload'     => app(newPreviewApiController::class)->previewPayload((int) $preview->id),
+            'isAuthenticated'    => Auth::check(),
+            // Who is looking: a user, a verified guest, or null (asked on first comment / approval).
+            'viewer'             => app(\App\Http\Controllers\GuestController::class)->identity(request(), $preview),
+            'initialPayload'     => app(newPreviewApiController::class)->previewPayload(
+                (int) $preview->id,
+                request()->integer('project') ?: null,
+                request()->integer('round') ?: null,
+            ),
             'history'            => $this->history($preview),
         ]);
     }

@@ -346,7 +346,8 @@ const setContext = (s: any, si: number) => `${stepTitle(openStep.value)} · ${s.
                 <span class="mt-1 block truncate text-[15px] font-semibold tracking-tight">{{ stepTitle(s) }}</span>
                 <span class="mt-0.5 flex items-center gap-2 text-[12px] text-[var(--flow-muted)]">
                   {{ stepDetail(s) }}
-                  <span v-if="s.is_approved && !s.is_storyboard" class="badge badge-ok ml-auto"><Check class="h-3 w-3" /> Approved</span>
+                  <span v-if="s.is_delivered && !s.is_storyboard" class="badge badge-ok ml-auto"><Check class="h-3 w-3" /> Delivered</span>
+                  <span v-else-if="s.is_approved && !s.is_storyboard" class="badge badge-ok ml-auto"><Check class="h-3 w-3" /> Approved</span>
                   <span v-else-if="s === lastRound" class="badge badge-new ml-auto">Latest</span>
                 </span>
               </span>
@@ -455,6 +456,7 @@ const setContext = (s: any, si: number) => `${stepTitle(openStep.value)} · ${s.
   --flow-bg: #f6f6f3;
   --flow-card: #ffffff;
   --flow-sunk: #efefeb;
+  --flow-stage: #f1f1f1; /* neutral behind creatives, every theme */
   --flow-line: rgb(15 15 20 / 0.09);
   --flow-arrow: rgb(15 15 20 / 0.24);
   --flow-text: #17171b;
@@ -467,6 +469,7 @@ const setContext = (s: any, si: number) => `${stepTitle(openStep.value)} · ${s.
   --flow-bg: #0e0e11;
   --flow-card: #18181c;
   --flow-sunk: #222228;
+  --flow-stage: #1b1b1d;
   --flow-line: rgb(255 255 255 / 0.08);
   --flow-arrow: rgb(255 255 255 / 0.24);
   --flow-text: #f3f3f5;
@@ -512,9 +515,8 @@ const setContext = (s: any, si: number) => `${stepTitle(openStep.value)} · ${s.
     0 14px 36px -22px rgb(0 0 0 / 0.3);
 }
 .peek {
-  background:
-    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--flow-accent) 10%, transparent), transparent 60%),
-    var(--flow-sunk);
+  /* Neutral and solid: themes never tint what sits behind a creative. */
+  background: var(--flow-stage);
   border-bottom: 1px solid var(--flow-line);
 }
 .step {

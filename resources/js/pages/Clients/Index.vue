@@ -26,11 +26,29 @@ defineOptions({
         h(AppLayout, { breadcrumbs: [{ title: 'Clients', href: '/clients' }] }, () => page),
 });
 
+interface PaletteOption { id: number; name: string; primary: string }
+interface ClientRow {
+    id: number;
+    name: string;
+    website: string;
+    preview_url: string | null;
+    logo: string | null;
+    color_palette_id: number | null;
+    color_palette: PaletteOption | null;
+    [key: string]: any;
+}
+interface Paginated<T> {
+    data: T[];
+    links: { url: string | null; label: string; active: boolean }[];
+    total: number;
+    [key: string]: any;
+}
+
 const page = usePage();
-const clients = computed(() => page.props.clients);
-const colorPalettes = computed(() => page.props.colorPalettes || []);
-const flash = computed(() => page.props.flash);
-const search = ref(page.props.search ?? '');
+const clients = computed(() => (page.props.clients as Paginated<ClientRow> | undefined) ?? { data: [], links: [], total: 0 });
+const colorPalettes = computed(() => (page.props.colorPalettes as PaletteOption[] | undefined) || []);
+const flash = computed(() => page.props.flash as { success?: string } | undefined);
+const search = ref<string>(String(page.props.search ?? ''));
 const isLoading = ref(false);
 
 // Modal states
@@ -62,7 +80,7 @@ const createForm = ref({
     name: '',
     website: '',
     preview_url: 'https://creative.planetnine.com',
-    color_palette_id: '',
+    color_palette_id: '' as number | '',
     logo: null as File | null,
 });
 
@@ -76,8 +94,8 @@ const editForm = ref({
 });
 
 // FilePond states
-const createFilePondFiles = ref([]);
-const editFilePondFiles = ref([]);
+const createFilePondFiles = ref<any[]>([]);
+const editFilePondFiles = ref<any[]>([]);
 const logoPreview = ref<string>('');
 
 watch(search, (value) => {
@@ -100,7 +118,7 @@ const openCreateModal = () => {
         name: '',
         website: '',
         preview_url: 'https://creative.planetnine.com',
-        color_palette_id: '',
+        color_palette_id: '' as number | '',
         logo: null,
     };
     createFilePondFiles.value = [];
@@ -113,7 +131,7 @@ const closeCreateModal = () => {
         name: '',
         website: '',
         preview_url: 'https://creative.planetnine.com',
-        color_palette_id: '',
+        color_palette_id: '' as number | '',
         logo: null,
     };
     createFilePondFiles.value = [];
@@ -173,7 +191,7 @@ const handleCreateSubmit = () => {
     formData.append('name', createForm.value.name);
     formData.append('website', createForm.value.website);
     formData.append('preview_url', createForm.value.preview_url);
-    formData.append('color_palette_id', String(createForm.value.color_palette_id));
+    formData.append('color_palette_id', createForm.value.color_palette_id ? String(createForm.value.color_palette_id) : '');
     if (createForm.value.logo) {
         formData.append('logo', createForm.value.logo);
     }
@@ -342,7 +360,7 @@ const totalClients = computed(() => clients.value?.total || 0);
 
                 <!-- Clients Grid -->
                 <div v-if="clients?.data?.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    <div v-for="(client, index) in clients.data" :key="client.id"
+                    <div v-for="client in clients.data" :key="client.id"
                         class="bg-white dark:bg-black border-2 border-[#E8E8E8] dark:border-[#222222] rounded-lg hover:border-black hover:dark:border-white transition-all duration-200 overflow-hidden group">
                         <!-- Card Header -->
                         <div class="py-2 px-6">
@@ -391,8 +409,7 @@ const totalClients = computed(() => clients.value?.total || 0);
                             <!-- Brand Color -->
                             <div class="flex items-center justify-between">
                                 <span
-                                    class="text-xs font-mono tracking-wide text-[#666666] dark:text-[#999999]">Brand
-                                    Color:</span>
+                                    class="text-xs font-mono tracking-wide text-[#666666] dark:text-[#999999]">Theme:</span>
                                 <button v-if="client.color_palette?.primary"
                                     @click="copyColor(client.color_palette.primary)"
                                     class="flex items-center space-x-2 group/color hover:scale-105 transition-transform duration-200"
@@ -407,7 +424,7 @@ const totalClients = computed(() => clients.value?.total || 0);
                                 </button>
                                 <span v-else class="text-xs text-[#999999] uppercase font-mono flex items-center">
                                     <Palette class="w-4 h-4 mr-1" />
-                                    Not set
+                                    Default
                                 </span>
                             </div>
                         </div>
@@ -525,12 +542,11 @@ const totalClients = computed(() => clients.value?.total || 0);
                         <!-- Brand Color -->
                         <div>
                             <label for="create-color"
-                                class="block text-xs font-mono tracking-wide text-[#666666] dark:text-[#999999] mb-1">Brand
-                                Color</label>
+                                class="block text-xs font-mono tracking-wide text-[#666666] dark:text-[#999999] mb-1">Theme
+                                <span class="text-[#999999]">(optional)</span></label>
                             <select id="create-color" v-model="createForm.color_palette_id"
-                                class="w-full rounded-lg border-2 border-[#CCCCCC] dark:border-[#333333] px-3 py-2 bg-white dark:bg-[#111111] text-black dark:text-white focus:border-black dark:focus:border-white focus:outline-none transition-colors"
-                                required>
-                                <option disabled value="">Select a color palette</option>
+                                class="w-full rounded-lg border-2 border-[#CCCCCC] dark:border-[#333333] px-3 py-2 bg-white dark:bg-[#111111] text-black dark:text-white focus:border-black dark:focus:border-white focus:outline-none transition-colors">
+                                <option value="">Default theme</option>
                                 <option v-for="palette in colorPalettes" :key="palette.id" :value="palette.id">
                                     {{ palette.name }}
                                 </option>
@@ -567,7 +583,7 @@ const totalClients = computed(() => clients.value?.total || 0);
                                 Cancel
                             </button>
                             <button type="submit"
-                                :disabled="!createForm.name || !createForm.website || !createForm.color_palette_id || !createForm.logo"
+                                :disabled="!createForm.name || !createForm.website || !createForm.logo"
                                 class="flex-1 rounded-full bg-black dark:bg-white text-white dark:text-black px-6 py-3 hover:bg-white hover:dark:bg-black hover:text-black hover:dark:text-white border-2 border-black dark:border-white disabled:opacity-50 disabled:cursor-not-allowed font-mono tracking-wide text-sm transition-colors">
                                 Create Client
                             </button>
@@ -623,11 +639,11 @@ const totalClients = computed(() => clients.value?.total || 0);
                         <!-- Brand Color -->
                         <div>
                             <label for="edit-color"
-                                class="block text-xs font-mono tracking-wide text-[#666666] dark:text-[#999999] mb-1">Brand
-                                Color</label>
+                                class="block text-xs font-mono tracking-wide text-[#666666] dark:text-[#999999] mb-1">Theme
+                                <span class="text-[#999999]">(optional)</span></label>
                             <select id="edit-color" v-model="editForm.color_palette_id"
                                 class="w-full rounded-lg border-2 border-[#CCCCCC] dark:border-[#333333] px-3 py-2 bg-white dark:bg-[#111111] text-black dark:text-white focus:border-black dark:focus:border-white focus:outline-none transition-colors">
-                                <option :value="null">Select a palette</option>
+                                <option :value="null">Default theme</option>
                                 <option v-for="palette in colorPalettes" :key="palette.id" :value="palette.id">
                                     {{ palette.name }} ({{ palette.primary }})
                                 </option>

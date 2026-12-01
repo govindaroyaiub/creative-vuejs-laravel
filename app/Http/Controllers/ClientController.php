@@ -47,7 +47,9 @@ class ClientController extends Controller
             // page. Validating it here turns what was a 500 from the database
             // into a normal 422 the user can read and act on.
             'logo' => 'required|image|max:2048',
-            'color_palette_id' => 'required|exists:color_palettes,id',
+            // Optional: a client without a theme uses the default one
+            // (newPreview::themePalette -> ColorPalette::fallback()).
+            'color_palette_id' => 'nullable|exists:color_palettes,id',
         ]);
 
         $filename = null;
@@ -57,8 +59,6 @@ class ClientController extends Controller
             $filename = time() . '_' . $logo->getClientOriginalName();
             $logo->move(public_path('logos'), $filename);
         }
-
-        $palette = ColorPalette::find($validated['color_palette_id']);
 
         Client::create([
             'name' => $validated['name'],
@@ -70,7 +70,7 @@ class ClientController extends Controller
             // Null when no logo was picked; the column is nullable and the UI
             // renders the logo behind a `v-if`.
             'logo' => $filename,
-            'color_palette_id' => $palette->id,
+            'color_palette_id' => $validated['color_palette_id'] ?? null,
         ]);
 
         return redirect()->route('clients')->with('success', 'Client created successfully.');
@@ -86,11 +86,9 @@ class ClientController extends Controller
             // existing logo", which is what `$filename = $client->logo` below
             // does. A client can never end up without one.
             'logo' => 'nullable|image|max:2048',
-            // Required, not nullable: the column is NOT NULL and store()
-            // already demands one. Accepting null here passed validation and
-            // then failed the update with "Column 'color_palette_id' cannot be
-            // null" — the same mismatch that made `logo` fail on create.
-            'color_palette_id' => 'required|exists:color_palettes,id',
+            // Empty = use the default theme. The column is nullable since the
+            // themes reshape (2026_12_01), so null no longer fails the update.
+            'color_palette_id' => 'nullable|exists:color_palettes,id',
         ]);
 
         $client = Client::findOrFail($id);
@@ -116,7 +114,7 @@ class ClientController extends Controller
             // not submitted at all.
             'preview_url' => $validated['preview_url'] ?? null,
             'logo' => $filename,
-            'color_palette_id' => $validated['color_palette_id'],
+            'color_palette_id' => $validated['color_palette_id'] ?? null,
         ]);
 
         return redirect()->route('clients')->with('success', 'Client updated successfully.');

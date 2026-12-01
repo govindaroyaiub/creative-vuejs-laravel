@@ -302,15 +302,21 @@ class NewPreviewController extends Controller
         }
 
         // Continue with preview rendering
-        $color_palettes = ColorPalette::find($preview->color_palette_id);
+        // Old viewer: palette images are gone, so its image slots are empty and
+        // the colour slots come from the theme's two accents.
+        $color_palettes = (object) array_merge([
+            'feedbackTab_active_image' => null, 'feedbackTab_inactive_image' => null,
+            'rightSideTab_feedback_description_image' => null, 'rightSideTab_color_palette_image' => null,
+            'header_image' => null, 'name' => null, 'primary' => null, 'secondary' => null,
+        ], $this->viewerPalette($preview)?->toViewArray() ?? []);
         $client = Client::select(['id', 'name', 'logo'])->find($preview->client_id);
         $header_logo = Client::select(['id', 'name', 'logo'])->find($preview->header_logo_id);
-        $all_colors = ColorPalette::where('status', 1)->select('id', 'name', 'primary', 'tertiary')->get()->map(function ($color) {
+        $all_colors = ColorPalette::where('status', 1)->select('id', 'name', 'primary', 'secondary')->get()->map(function ($color) {
             return [
                 'id' => $color->id,
                 'hex' => $color->primary,
                 'name' => $color->name,
-                'border' => $color->tertiary
+                'border' => $color->secondary ?: $color->primary,
             ];
         });
 
@@ -371,24 +377,11 @@ class NewPreviewController extends Controller
             ]);
         }
 
-        $palette = ColorPalette::find($preview->color_palette_id);
+        $palette = $preview->themePalette();
         $client = Client::select(['id', 'name', 'logo'])->find($preview->client_id);
         $headerLogo = Client::select(['id', 'name', 'logo'])->find($preview->header_logo_id);
 
-        $allColors = ColorPalette::where('status', 1)
-            ->select('id', 'name', 'primary', 'secondary', 'tertiary', 'quaternary', 'quinary', 'senary', 'septenary')
-            ->get()
-            ->map(fn ($c) => [
-                'id'         => $c->id,
-                'name'       => $c->name,
-                'primary'    => $c->primary,
-                'secondary'  => $c->secondary,
-                'tertiary'   => $c->tertiary,
-                'quaternary' => $c->quaternary,
-                'quinary'    => $c->quinary,
-                'senary'     => $c->senary,
-                'septenary'  => $c->septenary,
-            ]);
+        $allColors = ColorPalette::where('status', 1)->orderBy('id')->get()->map(fn ($c) => $c->toViewArray());
 
         $authUserClientName = Auth::check()
             ? (Client::select(['id', 'name'])->find(Auth::user()->client_id)?->name ?? 'Unknown')
@@ -398,24 +391,20 @@ class NewPreviewController extends Controller
             'preview'            => $preview,
             'client'             => $client,
             'headerLogo'         => $headerLogo,
-            'palette'            => $palette ? [
-                'id'         => $palette->id,
-                'name'       => $palette->name,
-                'primary'    => $palette->primary,
-                'secondary'  => $palette->secondary,
-                'tertiary'   => $palette->tertiary,
-                'quaternary' => $palette->quaternary,
-                'quinary'    => $palette->quinary,
-                'senary'     => $palette->senary,
-                'septenary'  => $palette->septenary,
-            ] : null,
+            'palette'            => $palette?->toViewArray(),
             'allColors'          => $allColors,
             'authUserClientName' => $authUserClientName,
             'previewId'          => $preview->id,
             'isAuthenticated'    => Auth::check(),
             // First paint gets the whole active round, so the page renders the
             // real cards at their real sizes with no loading request at all.
-            'initialPayload'     => app(newPreviewApiController::class)->previewPayload((int) $preview->id),
+            // Who is looking: a user, a verified guest, or null (asked on first comment / approval).
+            'viewer'             => app(\App\Http\Controllers\GuestController::class)->identity(request(), $preview),
+            'initialPayload'     => app(newPreviewApiController::class)->previewPayload(
+                (int) $preview->id,
+                request()->integer('project') ?: null,
+                request()->integer('round') ?: null,
+            ),
         ]);
     }
 
@@ -546,8 +535,8 @@ class NewPreviewController extends Controller
                         if (is_array($filePaths)) {
                             // Loop through each file and delete
                             foreach ($filePaths as $filePath) {
-                                // Construct the full path, prefixing with 'public/' and using public_path()
-                                $fullPath = public_path($filePath);
+                                // Full path on the media disk (App\Support\Media)
+                                $fullPath = \App\Support\Media::path($filePath);
 
                                 // Check if the file exists and delete it
                                 if (file_exists($fullPath)) {
@@ -569,7 +558,7 @@ class NewPreviewController extends Controller
 
     protected function deletePath($relativePath)
     {
-        $fullPath = public_path($relativePath);
+        $fullPath = \App\Support\Media::path($relativePath);
 
         if (File::exists($fullPath)) {
             if (File::isDirectory($fullPath)) {
@@ -607,7 +596,7 @@ class NewPreviewController extends Controller
 
         // Color palette — same shape as Show2 sends, so the editor can
         // theme its accent (--p2-accent) to match the live preview.
-        $palette = ColorPalette::find($preview->color_palette_id);
+        $palette = $preview->themePalette();
 
         return Inertia::render('Previews/Update2', [
             'preview' => $preview,
@@ -618,17 +607,7 @@ class NewPreviewController extends Controller
             'client_name' => $client_name,
             'bannerSizes' => BannerSize::orderBy('width')->orderBy('height')->get(),
             'videoSizes' => VideoSize::orderBy('width')->orderBy('height')->get(),
-            'palette' => $palette ? [
-                'id'         => $palette->id,
-                'name'       => $palette->name,
-                'primary'    => $palette->primary,
-                'secondary'  => $palette->secondary,
-                'tertiary'   => $palette->tertiary,
-                'quaternary' => $palette->quaternary,
-                'quinary'    => $palette->quinary,
-                'senary'     => $palette->senary,
-                'septenary'  => $palette->septenary,
-            ] : null,
+            'palette' => $palette?->toViewArray(),
         ]);
     }
 
@@ -653,7 +632,7 @@ class NewPreviewController extends Controller
         }
 
         $client = Client::select(['id', 'name', 'logo'])->find($preview->client_id);
-        $palette = ColorPalette::find($preview->color_palette_id);
+        $palette = $preview->themePalette();
 
         return Inertia::render('Previews/Update2', [
             'preview'      => $preview,
@@ -663,18 +642,91 @@ class NewPreviewController extends Controller
             'client_name'  => $client?->name,
             'bannerSizes'  => BannerSize::orderBy('width')->orderBy('height')->get(),
             'videoSizes'   => VideoSize::orderBy('width')->orderBy('height')->get(),
-            'palette'      => $palette ? [
-                'id'         => $palette->id,
-                'name'       => $palette->name,
-                'primary'    => $palette->primary,
-                'secondary'  => $palette->secondary,
-                'tertiary'   => $palette->tertiary,
-                'quaternary' => $palette->quaternary,
-                'quinary'    => $palette->quinary,
-                'senary'     => $palette->senary,
-                'septenary'  => $palette->septenary,
-            ] : null,
+            'palette'      => $palette?->toViewArray(),
         ]);
+    }
+
+    /**
+     * The old viewer's theme picker reloads with ?theme=<id>. That pick is the
+     * viewer's alone and is never saved; without it, the preview's own theme.
+     */
+    private function viewerPalette(newPreview $preview): ?ColorPalette
+    {
+        $pick = request()->integer('theme');
+
+        return ($pick ? ColorPalette::where('status', 1)->find($pick) : null) ?? $preview->themePalette();
+    }
+
+    /**
+     * Index the preview's loaded tree by id, and refuse the save unless every
+     * id in the payload sits under the same parent it was sent under.
+     *
+     * The editor never moves rounds, versions or sets between parents, so a
+     * mismatch is either a stale page or a tampered request; either way
+     * nothing is written. A child with an id under a new (id-less) parent is
+     * refused for the same reason.
+     *
+     * @return array{categories: array, feedbacks: array, sets: array, versions: array}
+     */
+    private function ownedTree(newPreview $preview, array $categories): array
+    {
+        $tree = ['categories' => [], 'feedbacks' => [], 'sets' => [], 'versions' => []];
+        foreach ($preview->categories as $category) {
+            $tree['categories'][$category->id] = $category;
+            foreach ($category->feedbacks as $feedback) {
+                $tree['feedbacks'][$feedback->id] = $feedback;
+                foreach ($feedback->feedbackSets as $set) {
+                    $tree['sets'][$set->id] = $set;
+                    foreach ($set->versions as $version) {
+                        $tree['versions'][$version->id] = $version;
+                    }
+                }
+            }
+        }
+
+        // Does $id exist at this level, under $parentId (null = new parent)?
+        $owned = function (string $level, $id, ?string $parentKey = null, $parentId = null) use ($tree): bool {
+            $model = $tree[$level][(int) $id] ?? null;
+            if (! $model) {
+                return false;
+            }
+
+            return $parentKey === null || ($parentId !== null && (int) $model->{$parentKey} === (int) $parentId);
+        };
+
+        $ok = true;
+        foreach ($categories as $cat) {
+            $catId = $cat['id'] ?? null;
+            if ($catId !== null && ! $owned('categories', $catId)) {
+                $ok = false;
+            }
+            foreach ($cat['feedbacks'] ?? [] as $fb) {
+                $fbId = $fb['id'] ?? null;
+                if ($fbId !== null && ! $owned('feedbacks', $fbId, 'category_id', $catId)) {
+                    $ok = false;
+                }
+                foreach ($fb['feedback_sets'] ?? [] as $set) {
+                    $setId = $set['id'] ?? null;
+                    if ($setId !== null && ! $owned('sets', $setId, 'feedback_id', $fbId)) {
+                        $ok = false;
+                    }
+                    foreach ($set['versions'] ?? [] as $ver) {
+                        $verId = $ver['id'] ?? null;
+                        if ($verId !== null && ! $owned('versions', $verId, 'feedback_set_id', $setId)) {
+                            $ok = false;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (! $ok) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'categories' => 'Some items in this save no longer belong to this preview. Reload the page and try again.',
+            ]);
+        }
+
+        return $tree;
     }
 
     public function bulkEdit(Request $request, $id)
@@ -771,6 +823,11 @@ class NewPreviewController extends Controller
             'categories.feedbacks.feedbackSets.versions.gifs',
         ])->findOrFail($id);
 
+        // Every id in the payload must sit under its own parent in THIS
+        // preview. Without this, an id from another preview would be renamed,
+        // and the assets it has that are missing from the payload deleted.
+        $tree = $this->ownedTree($preview, $validated['categories']);
+
         // Check if this is the first bulk edit (preview has no categories yet)
         // If so, enable notification batching to consolidate all notifications into one
         $isFirstBulkEdit = $preview->categories->isEmpty();
@@ -784,7 +841,7 @@ class NewPreviewController extends Controller
         // "save event" instead of N individual rows.
         \Spatie\Activitylog\Facades\LogBatch::startBatch();
 
-        DB::transaction(function () use ($validated, $preview) {
+        DB::transaction(function () use ($validated, $preview, $tree) {
             $submittedCategoryIds = [];
             $submittedFeedbackIds = [];
             $submittedSetIds = [];
@@ -794,27 +851,25 @@ class NewPreviewController extends Controller
             foreach ($validated['categories'] as $catData) {
                 // Category
                 if (isset($catData['id'])) {
-                    $category = newCategory::find($catData['id']);
-                    if ($category) {
-                        // Attach the parent in memory before saving. The
-                        // activity-log hook reads `preview_name` during the
-                        // `updated` event, and it now only walks relations that
-                        // are already loaded (see ResolvesPreviewName) — without
-                        // this the log name would lose the preview.
-                        $category->setRelation('preview', $preview);
-                        $category->update([
-                            'name' => $catData['name'],
-                            'type' => $catData['type'],
-                            // Do NOT update is_active here!
-                        ]);
-                        // created_at is a guarded timestamp — set it explicitly
-                        // when the editor sent an override (app-tz parsed).
-                        if (! empty($catData['created_at'])) {
-                            $category->created_at = Carbon::parse($catData['created_at']);
-                            $category->save();
-                        }
-                        $submittedCategoryIds[] = $category->id;
+                    $category = $tree['categories'][$catData['id']];
+                    // Attach the parent in memory before saving. The
+                    // activity-log hook reads `preview_name` during the
+                    // `updated` event, and it now only walks relations that
+                    // are already loaded (see ResolvesPreviewName) — without
+                    // this the log name would lose the preview.
+                    $category->setRelation('preview', $preview);
+                    $category->update([
+                        'name' => $catData['name'],
+                        'type' => $catData['type'],
+                        // Do NOT update is_active here!
+                    ]);
+                    // created_at is a guarded timestamp — set it explicitly
+                    // when the editor sent an override (app-tz parsed).
+                    if (! empty($catData['created_at'])) {
+                        $category->created_at = Carbon::parse($catData['created_at']);
+                        $category->save();
                     }
+                    $submittedCategoryIds[] = $category->id;
                     // Do NOT update other categories' is_active here!
                 } else {
                     $category = newCategory::create([
@@ -837,18 +892,16 @@ class NewPreviewController extends Controller
                 // Feedbacks
                 foreach ($catData['feedbacks'] as $fbData) {
                     if (isset($fbData['id'])) {
-                        $feedback = newFeedback::find($fbData['id']);
-                        if ($feedback) {
-                            // Parent in memory so the activity-log name keeps the preview.
-                            $feedback->setRelation('category', $category);
-                            $feedback->update([
-                                'name' => $fbData['name'],
-                                'description' => $fbData['description'],
-                                // Do NOT update is_active here!
-                            ]);
-                            $submittedFeedbackIds[] = $feedback->id;
-                            // Do NOT update other feedbacks' is_active here!
-                        }
+                        $feedback = $tree['feedbacks'][$fbData['id']];
+                        // Parent in memory so the activity-log name keeps the preview.
+                        $feedback->setRelation('category', $category);
+                        $feedback->update([
+                            'name' => $fbData['name'],
+                            'description' => $fbData['description'],
+                            // Do NOT update is_active here!
+                        ]);
+                        $submittedFeedbackIds[] = $feedback->id;
+                        // Do NOT update other feedbacks' is_active here!
                     } else {
                         $feedback = newFeedback::create([
                             'category_id' => $category->id,
@@ -866,15 +919,13 @@ class NewPreviewController extends Controller
                     // Feedback Sets
                     foreach ($fbData['feedback_sets'] as $setData) {
                         if (isset($setData['id'])) {
-                            $set = newFeedbackSet::find($setData['id']);
-                            if ($set) {
-                                // Parent in memory so the activity-log name keeps the preview.
-                                $set->setRelation('feedback', $feedback);
-                                $set->update([
-                                    'name' => $setData['name'] ?? '',
-                                ]);
-                                $submittedSetIds[] = $set->id;
-                            }
+                            $set = $tree['sets'][$setData['id']];
+                            // Parent in memory so the activity-log name keeps the preview.
+                            $set->setRelation('feedback', $feedback);
+                            $set->update([
+                                'name' => $setData['name'] ?? '',
+                            ]);
+                            $submittedSetIds[] = $set->id;
                         } else {
                             $set = newFeedbackSet::create([
                                 'feedback_id' => $feedback->id,
@@ -886,15 +937,13 @@ class NewPreviewController extends Controller
                         // Versions
                         foreach ($setData['versions'] as $verData) {
                             if (isset($verData['id'])) {
-                                $version = newVersion::find($verData['id']);
-                                if ($version) {
-                                    // Parent in memory so the activity-log name keeps the preview.
-                                    $version->setRelation('feedbackset', $set);
-                                    $version->update([
-                                        'name' => $verData['name'] ?? '',
-                                    ]);
-                                    $submittedVersionIds[] = $version->id;
-                                }
+                                $version = $tree['versions'][$verData['id']];
+                                // Parent in memory so the activity-log name keeps the preview.
+                                $version->setRelation('feedbackset', $set);
+                                $version->update([
+                                    'name' => $verData['name'] ?? '',
+                                ]);
+                                $submittedVersionIds[] = $version->id;
                             } else {
                                 $version = newVersion::create([
                                     'feedback_set_id' => $set->id,
@@ -928,7 +977,7 @@ class NewPreviewController extends Controller
                                                 $this->deletePath($banner->path);
                                                 $previewName = SafeName::segment($preview->name, 'banner');
                                                 $uniqueSuffix = uniqid('_');
-                                                $uploadDir = public_path("uploads/banners");
+                                                $uploadDir = \App\Support\Media::path("uploads/banners");
                                                 if (!is_dir($uploadDir)) {
                                                     mkdir($uploadDir, 0777, true);
                                                 }
@@ -959,7 +1008,7 @@ class NewPreviewController extends Controller
                                             if (isset($bannerData['file']) && $bannerData['file'] instanceof \Illuminate\Http\UploadedFile) {
                                                 $previewName = SafeName::segment($preview->name, 'banner');
                                                 $uniqueSuffix = uniqid('_');
-                                                $uploadDir = public_path("uploads/banners");
+                                                $uploadDir = \App\Support\Media::path("uploads/banners");
                                                 if (!is_dir($uploadDir)) {
                                                     mkdir($uploadDir, 0777, true);
                                                 }
@@ -1023,7 +1072,7 @@ class NewPreviewController extends Controller
                                             $currentSocialIds[] = $social->id;
                                             if (isset($socialData['file']) && $socialData['file'] instanceof \Illuminate\Http\UploadedFile) {
                                                 $this->deletePath($social->path);
-                                                $uploadDir = public_path("uploads/socials");
+                                                $uploadDir = \App\Support\Media::path("uploads/socials");
                                                 if (!is_dir($uploadDir)) {
                                                     mkdir($uploadDir, 0777, true);
                                                 }
@@ -1036,7 +1085,7 @@ class NewPreviewController extends Controller
                                         } else {
                                             if (isset($socialData['file']) && $socialData['file'] instanceof \Illuminate\Http\UploadedFile) {
                                                 if ($socialData['file']->getMimeType() !== 'image/gif') {
-                                                    $uploadDir = public_path("uploads/socials");
+                                                    $uploadDir = \App\Support\Media::path("uploads/socials");
                                                     if (!is_dir($uploadDir)) {
                                                         mkdir($uploadDir, 0777, true);
                                                     }
@@ -1103,7 +1152,7 @@ class NewPreviewController extends Controller
                                                 // Handle video file update
                                                 if (isset($videoData['file']) && $videoData['file'] instanceof \Illuminate\Http\UploadedFile) {
                                                     $this->deletePath($video->path);
-                                                    $uploadDir = public_path("uploads/videos");
+                                                    $uploadDir = \App\Support\Media::path("uploads/videos");
                                                     if (!is_dir($uploadDir)) {
                                                         mkdir($uploadDir, 0777, true);
                                                     }
@@ -1127,7 +1176,7 @@ class NewPreviewController extends Controller
                                                     if ($video->companion_banner_path) {
                                                         $this->deletePath($video->companion_banner_path);
                                                     }
-                                                    $uploadDir = public_path("uploads/videos");
+                                                    $uploadDir = \App\Support\Media::path("uploads/videos");
                                                     if (!is_dir($uploadDir)) {
                                                         mkdir($uploadDir, 0777, true);
                                                     }
@@ -1144,7 +1193,7 @@ class NewPreviewController extends Controller
 
                                                 // Handle video file upload
                                                 if (isset($videoData['file']) && $videoData['file'] instanceof \Illuminate\Http\UploadedFile) {
-                                                    $uploadDir = public_path("uploads/videos");
+                                                    $uploadDir = \App\Support\Media::path("uploads/videos");
                                                     if (!is_dir($uploadDir)) {
                                                         mkdir($uploadDir, 0777, true);
                                                     }
@@ -1160,7 +1209,7 @@ class NewPreviewController extends Controller
 
                                                 // Handle companion banner upload
                                                 if (isset($videoData['companion_banner']) && $videoData['companion_banner'] instanceof \Illuminate\Http\UploadedFile) {
-                                                    $uploadDir = public_path("uploads/videos");
+                                                    $uploadDir = \App\Support\Media::path("uploads/videos");
                                                     if (!is_dir($uploadDir)) {
                                                         mkdir($uploadDir, 0777, true);
                                                     }
@@ -1219,7 +1268,7 @@ class NewPreviewController extends Controller
                                                 $this->deletePath($gif->path);
 
                                                 // Save new GIF
-                                                $uploadDir = public_path("uploads/gifs");
+                                                $uploadDir = \App\Support\Media::path("uploads/gifs");
                                                 if (!is_dir($uploadDir)) {
                                                     mkdir($uploadDir, 0777, true);
                                                 }
@@ -1240,7 +1289,7 @@ class NewPreviewController extends Controller
                                             }
                                         } else {
                                             if (isset($gifData['file']) && $gifData['file'] instanceof \Illuminate\Http\UploadedFile) {
-                                                $uploadDir = public_path("uploads/gifs");
+                                                $uploadDir = \App\Support\Media::path("uploads/gifs");
                                                 if (!is_dir($uploadDir)) {
                                                     mkdir($uploadDir, 0777, true);
                                                 }
@@ -1364,6 +1413,38 @@ class NewPreviewController extends Controller
             ->orderByDesc('id')
             ->paginate($perPage);
 
-        return response()->json($logs);
+        return response()->json($logs->toArray() + ['lookups' => $this->activityLookups($logs->items())]);
+    }
+
+    /**
+     * Names for the ids that appear in these log rows, so the History panel
+     * can say "Team: added Anna" instead of "team_members: [1] → [1, 4]".
+     */
+    private function activityLookups(array $rows): array
+    {
+        $ids = ['users' => [], 'clients' => [], 'palettes' => [], 'bannerSizes' => [], 'videoSizes' => []];
+
+        foreach ($rows as $row) {
+            $props = $row->properties ? $row->properties->toArray() : [];
+            $isVideo = $row->subject_type === \App\Models\newVideo::class;
+            foreach (['old', 'attributes'] as $side) {
+                $a = $props[$side] ?? [];
+                foreach ((array) ($a['team_members'] ?? []) as $u) $ids['users'][] = (int) $u;
+                if (! empty($a['uploader_id'])) $ids['users'][] = (int) $a['uploader_id'];
+                foreach (['client_id', 'header_logo_id'] as $k) if (! empty($a[$k])) $ids['clients'][] = (int) $a[$k];
+                if (! empty($a['color_palette_id'])) $ids['palettes'][] = (int) $a['color_palette_id'];
+                if (! empty($a['size_id'])) $ids[$isVideo ? 'videoSizes' : 'bannerSizes'][] = (int) $a['size_id'];
+            }
+        }
+
+        $size = fn ($r) => $r->width && $r->height ? "{$r->width}x{$r->height}" : ($r->name ?? "#{$r->id}");
+
+        return [
+            'users' => \App\Models\User::whereIn('id', array_unique($ids['users']))->pluck('name', 'id'),
+            'clients' => \App\Models\Client::whereIn('id', array_unique($ids['clients']))->pluck('name', 'id'),
+            'palettes' => \App\Models\ColorPalette::whereIn('id', array_unique($ids['palettes']))->pluck('name', 'id'),
+            'bannerSizes' => \App\Models\BannerSize::whereIn('id', array_unique($ids['bannerSizes']))->get()->mapWithKeys(fn ($r) => [$r->id => $size($r)]),
+            'videoSizes' => \App\Models\VideoSize::whereIn('id', array_unique($ids['videoSizes']))->get()->mapWithKeys(fn ($r) => [$r->id => $size($r)]),
+        ];
     }
 }

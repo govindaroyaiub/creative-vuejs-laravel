@@ -600,10 +600,22 @@ describe('show2 asset tree', function () {
 });
 
 describe('review prototype (demo)', function () {
-    it('sends guests to the login page', function () {
+    it('opens a public preview for anyone, like Show2', function () {
         ['preview' => $preview] = bannerTree();
+        $preview->update(['requires_login' => false]);
 
-        $this->get("/previews/review/{$preview->slug}")->assertRedirect('/login');
+        $this->get("/previews/review/{$preview->slug}")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Previews/Review', false)->where('viewer', null));
+    });
+
+    it('asks for login on a login-required preview', function () {
+        ['preview' => $preview] = bannerTree();
+        $preview->update(['requires_login' => true]);
+
+        $this->get("/previews/review/{$preview->slug}")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Previews/Login', false));
     });
 
     it('renders the Show2 props plus every round as history for staff', function () {
@@ -806,5 +818,94 @@ describe('flow prototype', function () {
 
         expect($round1->fresh()->is_active)->toBeTruthy()
             ->and($round2->fresh()->is_active)->toBeFalsy();
+    });
+});
+
+describe('bulk edit ownership', function () {
+    /** A banner payload for one tree, built from its rows. */
+    function treePayload(array $t, array $overrides = []): array
+    {
+        return [
+            'preview_id' => $t['preview']->id,
+            'categories' => [[
+                'id' => $overrides['category'] ?? $t['category']->id, 'name' => 'Banner', 'type' => 'banner',
+                'feedbacks' => [[
+                    'id' => $overrides['feedback'] ?? $t['feedback']->id, 'name' => 'Round 1', 'description' => 'First pass',
+                    'feedback_sets' => [[
+                        'id' => $overrides['set'] ?? $t['set']->id, 'name' => '',
+                        'versions' => [[
+                            'id' => $overrides['version'] ?? $t['version']->id, 'name' => '',
+                            'banners' => $overrides['banners'] ?? [],
+                        ]],
+                    ]],
+                ]],
+            ]],
+        ];
+    }
+
+    it('refuses a round from another preview and changes nothing', function () {
+        $mine = bannerTree();
+        $theirs = bannerTree();
+
+        $this->actingAs(planetNine())
+            ->post(route('previews.bulkEdit', $mine['preview']->id), treePayload($mine, [
+                'feedback' => $theirs['feedback']->id,
+                'set' => $theirs['set']->id,
+                'version' => $theirs['version']->id,
+            ]))
+            ->assertSessionHasErrors('categories');
+
+        // Their banners would have been deleted (absent from the payload).
+        expect(\App\Models\newBanner::where('version_id', $theirs['version']->id)->count())->toBe(2)
+            ->and($theirs['feedback']->fresh()->name)->toBe('Round 1')
+            ->and(\App\Models\newBanner::where('version_id', $mine['version']->id)->count())->toBe(2);
+    });
+
+    it('refuses a version moved under another set of the same preview', function () {
+        $t = bannerTree();
+        $otherSet = \App\Models\newFeedbackSet::create(['feedback_id' => $t['feedback']->id, 'name' => 'B']);
+
+        $this->actingAs(planetNine())
+            ->post(route('previews.bulkEdit', $t['preview']->id), treePayload($t, ['set' => $otherSet->id]))
+            ->assertSessionHasErrors('categories');
+
+        expect(\App\Models\newBanner::where('version_id', $t['version']->id)->count())->toBe(2);
+    });
+
+    it('refuses an id that does not exist', function () {
+        $t = bannerTree();
+
+        $this->actingAs(planetNine())
+            ->post(route('previews.bulkEdit', $t['preview']->id), treePayload($t, ['category' => 999999]))
+            ->assertSessionHasErrors('categories');
+    });
+
+    it('still saves a normal edit of its own tree', function () {
+        $t = bannerTree();
+        $b = $t['banners'];
+
+        $this->actingAs(planetNine())
+            ->post(route('previews.bulkEdit', $t['preview']->id), treePayload($t, ['banners' => [
+                ['id' => $b[0]->id, 'name' => 'Banner A', 'size_id' => $t['size']->id, 'position' => 1],
+                ['id' => $b[1]->id, 'name' => 'Banner B', 'size_id' => $t['size']->id, 'position' => 2],
+            ]]))
+            ->assertSessionHasNoErrors();
+
+        expect(\App\Models\newBanner::where('version_id', $t['version']->id)->count())->toBe(2);
+    });
+});
+
+describe('history panel', function () {
+    it('sends names for the ids in the log rows', function () {
+        $staff = planetNine();
+        $anna = User::factory()->create(['name' => 'Anna']);
+        $preview = newPreview::factory()->create(['team_members' => [$staff->id]]);
+        $preview->update(['team_members' => [$staff->id, $anna->id]]);
+
+        $json = $this->actingAs($staff)->getJson("/previews/{$preview->id}/activity")->assertOk()->json();
+
+        expect($json['data'])->not->toBeEmpty()
+            ->and($json['lookups']['users'][$anna->id] ?? null)->toBe('Anna')
+            ->and($json['lookups']['clients'][$preview->client_id] ?? null)->not->toBeNull();
     });
 });

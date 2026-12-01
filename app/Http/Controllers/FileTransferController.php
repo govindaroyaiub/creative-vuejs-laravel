@@ -155,7 +155,7 @@ class FileTransferController extends Controller
                 $timestamp = time();
                 $newFileName = $originalName . '_' . $timestamp . '_' . $uniqueId . '.' . $extension;
 
-                $destinationPath = public_path('Transfer Files');
+                $destinationPath = \App\Support\Media::path('Transfer Files');
 
                 // Ensure directory exists
                 if (!file_exists($destinationPath)) {
@@ -193,7 +193,7 @@ class FileTransferController extends Controller
         } catch (\Exception $e) {
             // Clean up uploaded files if database save fails
             foreach ($filePaths as $filePath) {
-                $fullPath = public_path($filePath);
+                $fullPath = \App\Support\Media::path($filePath);
                 if (file_exists($fullPath)) {
                     unlink($fullPath);
                 }
@@ -225,7 +225,7 @@ class FileTransferController extends Controller
         if ($request->hasFile('file')) {
             $oldFiles = explode(',', $fileTransfer->file_path);
             foreach ($oldFiles as $oldFile) {
-                $filePath = public_path($oldFile);
+                $filePath = \App\Support\Media::path($oldFile);
                 if (file_exists($filePath)) {
                     unlink($filePath);
                 }
@@ -242,7 +242,7 @@ class FileTransferController extends Controller
                 $timestamp = time();
                 $uniqueName = $originalName . '_' . $timestamp . '_' . $uniqueId . '.' . $extension;
 
-                $destinationPath = public_path('Transfer Files');
+                $destinationPath = \App\Support\Media::path('Transfer Files');
 
                 try {
                     $file->move($destinationPath, $uniqueName);
@@ -284,8 +284,8 @@ class FileTransferController extends Controller
             if (is_array($filePaths)) {
                 // Loop through each file and delete
                 foreach ($filePaths as $filePath) {
-                    // Construct the full path, prefixing with 'public/' and using public_path()
-                    $fullPath = public_path($filePath);
+                    // Full path on the media disk (App\Support\Media)
+                    $fullPath = \App\Support\Media::path($filePath);
 
                     // Check if the file exists and delete it
                     if (file_exists($fullPath)) {
@@ -293,9 +293,11 @@ class FileTransferController extends Controller
                     }
                 }
             }
-            // After deleting the files, delete the database record
-            $fileTransfer->delete();
         }
+
+        // Always remove the record (it used to stay when it had no file paths);
+        // the model also clears the transfer's folder.
+        $fileTransfer->delete();
     }
 
     public function bulkDestroy(Request $request)
@@ -325,7 +327,7 @@ class FileTransferController extends Controller
 
                 if (is_array($filePaths)) {
                     foreach ($filePaths as $filePath) {
-                        $fullPath = public_path($filePath);
+                        $fullPath = \App\Support\Media::path($filePath);
                         if (file_exists($fullPath)) {
                             try {
                                 unlink($fullPath);

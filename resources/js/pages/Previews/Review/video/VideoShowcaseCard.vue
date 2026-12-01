@@ -121,9 +121,8 @@ const meta = computed(() =>
 </template>
 
 <style scoped>
+/* Neutral and solid: themes never tint what sits behind a creative. */
 .stage-bg {
-  background:
-    radial-gradient(120% 80% at 50% 0%, var(--p2-accent-soft), transparent 60%),
-    var(--p2-surface-muted);
+  background: var(--p2-stage, #f1f1f1);
 }
 </style>

@@ -1,18 +1,15 @@
 <script setup lang="ts">
-import { inject, ref } from 'vue'
-import { Trash2, Plus, CheckCircle2, XCircle, MessageSquare } from 'lucide-vue-next'
-import { router } from '@inertiajs/vue3'
-import Swal from 'sweetalert2'
+import { inject } from 'vue'
+import { Trash2, Plus, PackageCheck, CheckCircle2, MessageSquare } from 'lucide-vue-next'
 import type { PreviewTree } from '../usePreviewTree'
 import { isDbId } from '../usePreviewTree'
-import ApproveFeedbackModal from '../modals/ApproveFeedbackModal.vue'
+import RoundStatus from './RoundStatus.vue'
+import RoundComments from './RoundComments.vue'
 
 const props = defineProps<{ feedback: any; category: any }>()
 defineEmits<{ (e: 'delete'): void }>()
 
 const tree = inject<PreviewTree>('tree')!
-
-const showApprove = ref(false)
 
 const onName = (e: Event) => {
   props.feedback.name = (e.target as HTMLInputElement).value.toUpperCase()
@@ -28,26 +25,6 @@ const addSet = () => {
   if (s) tree.markDirty({ kind: 'set', id: s.id })
 }
 
-const disapprove = () => {
-  if (!isDbId(props.feedback.id)) return
-  Swal.fire({
-    icon: 'warning',
-    title: 'Disapprove this round?',
-    text: 'Removes the approval and unlinks the file transfer.',
-    showCancelButton: true,
-    confirmButtonText: 'Disapprove',
-  }).then((r) => {
-    if (!r.isConfirmed) return
-    router.put(`/previews/feedback/disapprove/${props.feedback.id}`, {}, {
-      preserveScroll: true,
-      onSuccess: () => {
-        props.feedback.is_approved = 0
-        Swal.fire({ icon: 'success', title: 'Disapproved', timer: 900, showConfirmButton: false, toast: true, position: 'top-end' })
-      },
-      onError: (errs) => console.error(errs),
-    })
-  })
-}
 </script>
 
 <template>
@@ -58,7 +35,14 @@ const disapprove = () => {
           <MessageSquare class="h-3 w-3" />
           Revision round
           <span
-            v-if="feedback.is_approved === 1"
+            v-if="feedback.is_delivered === 1"
+            class="ml-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium text-emerald-700 ring-1 ring-emerald-500/40"
+            style="background: rgba(16, 185, 129, 0.14); letter-spacing: 0;"
+          >
+            <PackageCheck class="h-3 w-3" /> Delivered
+          </span>
+          <span
+            v-else-if="feedback.is_approved === 1"
             class="ml-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium text-emerald-600 ring-1 ring-emerald-500/30"
             style="background: rgba(16, 185, 129, 0.08); letter-spacing: 0;"
           >
@@ -97,39 +81,9 @@ const disapprove = () => {
       />
     </section>
 
-    <!-- Approval actions -->
-    <section
-      v-if="isDbId(feedback.id)"
-      class="rounded-2xl border p-4"
-      :style="{ borderColor: 'var(--p2-border)', background: 'var(--p2-surface)' }"
-    >
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 class="text-sm font-semibold tracking-tight text-[var(--p2-text)]">Client approval</h3>
-          <p class="mt-0.5 text-xs text-[var(--p2-text-muted)]">
-            {{ feedback.is_approved === 1 ? 'This round has been approved by the client.' : 'Mark approved when the client signs off on this round.' }}
-          </p>
-        </div>
-        <div class="flex gap-2">
-          <button
-            v-if="feedback.is_approved !== 1"
-            type="button"
-            class="inline-flex h-9 items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm transition-all duration-300 ease-p2-expo hover:-translate-y-0.5 hover:bg-emerald-500"
-            @click="showApprove = true"
-          >
-            <CheckCircle2 class="h-3.5 w-3.5" /> Approve
-          </button>
-          <button
-            v-else
-            type="button"
-            class="inline-flex h-9 items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/5 px-4 text-xs font-semibold text-rose-500 transition-colors duration-300 ease-p2-expo hover:border-rose-500/50 hover:bg-rose-500/10"
-            @click="disapprove"
-          >
-            <XCircle class="h-3.5 w-3.5" /> Disapprove
-          </button>
-        </div>
-      </div>
-    </section>
+    <!-- In review -> Approved -> Delivered (saved rounds only) -->
+    <RoundStatus v-if="isDbId(feedback.id)" :feedback="feedback" :category="category" />
+    <RoundComments v-if="isDbId(feedback.id)" :feedback="feedback" />
 
     <!-- Versions summary -->
     <section>
@@ -170,6 +124,5 @@ const disapprove = () => {
       </p>
     </section>
 
-    <ApproveFeedbackModal v-model:open="showApprove" :feedback="feedback" :category="category" />
   </div>
 </template>

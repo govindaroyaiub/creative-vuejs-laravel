@@ -1,12 +1,33 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+/**
+ * "Your files are ready": shown when the round being viewed is delivered.
+ * It opens by itself the first time a viewer sees each delivery, then stays a
+ * small pill (remembered per delivery in this browser).
+ */
+import { onMounted, ref, watch } from 'vue'
 import { Download, ChevronDown, ChevronUp, ArrowRight, Package } from 'lucide-vue-next'
 
-defineProps<{
+const props = defineProps<{
   fileTransfer: any
 }>()
 
-const isMinimized = ref(false)
+const isMinimized = ref(true)
+const seenKey = (slug: string) => `files-ready-seen:${slug}`
+
+const showOnce = () => {
+  const slug = props.fileTransfer?.slug
+  if (!slug) return
+  try {
+    const seen = localStorage.getItem(seenKey(slug)) === '1'
+    isMinimized.value = seen
+    if (!seen) localStorage.setItem(seenKey(slug), '1')
+  } catch {
+    isMinimized.value = false
+  }
+}
+
+onMounted(showOnce)
+watch(() => props.fileTransfer?.slug, showOnce)
 </script>
 
 <template>
@@ -20,8 +41,8 @@ const isMinimized = ref(false)
           <Package class="h-5 w-5" />
         </span>
         <div class="min-w-0 flex-1">
-          <div class="text-sm font-semibold text-[var(--p2-text)]">Files ready</div>
-          <div class="truncate text-xs text-[var(--p2-text-muted)]">Download package available</div>
+          <div class="text-sm font-semibold text-[var(--p2-text)]">Your files are ready</div>
+          <div class="truncate text-xs text-[var(--p2-text-muted)]">Download the final files for this round</div>
         </div>
         <a :href="`/file-transfers-view/${fileTransfer.slug}`" target="_blank" rel="noopener noreferrer"
           class="inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-4 text-xs font-semibold text-white transition-all duration-300 ease-p2-expo hover:-translate-y-0.5"

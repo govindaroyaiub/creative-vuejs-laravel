@@ -212,7 +212,7 @@ function getTotals(preview: any) {
         for (const c of preview.categories) {
             for (const f of (c.feedbacks || [])) {
                 total += 1;
-                if (f.is_approved) approved += 1;
+                if (f.is_delivered) approved += 1;
             }
         }
     }
@@ -392,7 +392,7 @@ const groups = computed(() => {
                 if (Array.isArray(c.feedbacks)) {
                     total += c.feedbacks.length
                     for (const f of c.feedbacks) {
-                        if (f.is_approved) approved += 1
+                        if (f.is_delivered) approved += 1
                         if (!latestFeedback || new Date(f.updated_at) > new Date(latestFeedback.updated_at)) {
                             latestFeedback = f
                         }

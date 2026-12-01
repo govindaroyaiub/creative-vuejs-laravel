@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use App\Models\newCategory;
 use App\Models\newFeedbackSet;
 use App\Models\newPreview;
+use App\Models\User;
 use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Activitylog\LogOptions;
 
@@ -25,12 +26,45 @@ class newFeedback extends Model
         'description',
         'is_active',
         'is_approved',
+        'approved_at',
+        'approved_by',
+        'approved_by_guest',
+        'approval_note',
+        'is_delivered',
+        'delivered_at',
         'is_storyboard',
+    ];
+
+    protected $casts = [
+        'approved_at' => 'datetime',
+        'delivered_at' => 'datetime',
     ];
 
     public function category()
     {
         return $this->belongsTo(newCategory::class, 'category_id');
+    }
+
+    /** Lifecycle history, newest first (see App\Services\RoundLifecycle). */
+    public function events()
+    {
+        return $this->hasMany(RoundEvent::class, 'feedback_id')->latest('created_at')->latest('id');
+    }
+
+    public function approver()
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function approverGuest()
+    {
+        return $this->belongsTo(Guest::class, 'approved_by_guest');
+    }
+
+    /** Who approved: "Sarah (talpa.nl)" for a guest, else the user's name. */
+    public function approvedByName(): ?string
+    {
+        return $this->approverGuest?->label ?? $this->approver?->name;
     }
 
     public function feedbackSets()

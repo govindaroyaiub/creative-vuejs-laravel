@@ -121,28 +121,17 @@ class NotificationService
     }
 
     /**
-     * Create notification for users with access to the preview
-     * Only notify users with notification permission
+     * Notify the users who can see this preview and have the notifications
+     * and previews permissions.
+     *
+     * "Can see" is the rule in AuthorizesPreviewAccess: Planet Nine staff,
+     * users of the preview's own client, or users listed in its team_members.
+     * The permission filter alone used to reach every client's accounts, so a
+     * preview's names (and soon its comments) leaked to other clients.
      */
-    public static function notifyPreviewUsers($previewId, $type, $title, $message, $link, $data = [], $actorId = null)
+    public static function notifyPreviewUsers($previewId, $type, $title, $message, $link, $data = [], $actorId = null, $guestId = null)
     {
-        // Get all users who have notification permission and preview access
-        $users = User::where(function ($query) {
-            $query->whereJsonContains('permissions', '/notifications')
-                ->orWhereJsonContains('permissions', '*');
-        })
-            ->where(function ($query) {
-                $query->whereJsonContains('permissions', '/previews')
-                    ->orWhereJsonContains('permissions', '*');
-            })
-            ->get();
-
-        foreach ($users as $user) {
-            // Don't notify the actor (person who created the item)
-            if ($actorId && $user->id == $actorId) {
-                continue;
-            }
-
+        foreach (self::previewRecipients($previewId, $actorId) as $user) {
             $notification = Notification::create([
                 'user_id' => $user->id,
                 'type' => $type,
@@ -152,12 +141,44 @@ class NotificationService
                 'link' => $link,
                 'preview_id' => $previewId,
                 'actor_id' => $actorId,
+                'guest_id' => $guestId,
                 'is_read' => false,
             ]);
 
-            // Broadcast the notification in real-time
             broadcast(new \App\Events\NotificationCreated($notification))->toOthers();
         }
+    }
+
+    /**
+     * The users to tell about something on a preview, minus the one who did it.
+     * @return \Illuminate\Support\Collection<int, User>
+     */
+    public static function previewRecipients($previewId, $actorId = null)
+    {
+        $preview = \App\Models\newPreview::find($previewId, ['id', 'client_id', 'team_members']);
+        if (! $preview) {
+            return collect();
+        }
+
+        $staffClientIds = \App\Models\Client::where('name', 'Planet Nine')->pluck('id');
+        $team = array_values(array_filter(array_map('intval', (array) ($preview->team_members ?? []))));
+
+        $users = User::where(function ($query) {
+            $query->whereJsonContains('permissions', '/notifications')
+                ->orWhereJsonContains('permissions', '*');
+        })
+            ->where(function ($query) {
+                $query->whereJsonContains('permissions', '/previews')
+                    ->orWhereJsonContains('permissions', '*');
+            })
+            ->where(function ($query) use ($preview, $staffClientIds, $team) {
+                $query->whereIn('client_id', $staffClientIds)
+                    ->when($preview->client_id, fn ($q) => $q->orWhere('client_id', $preview->client_id))
+                    ->when($team, fn ($q) => $q->orWhereIn('id', $team));
+            })
+            ->get();
+
+        return $users->reject(fn ($user) => $actorId && $user->id == $actorId)->values();
     }
 
     /**
@@ -339,8 +360,8 @@ class NotificationService
         self::notifyPreviewUsers(
             $preview->id,
             'feedback_approved',
-            'Feedback Approved',
-            "Feedback '{$feedback->name}' was approved in '{$category->name}' for preview '{$preview->name}'",
+            'Round Delivered',
+            "{$feedback->name} of '{$category->name}' was delivered for preview '{$preview->name}'",
             "/previews/show/{$preview->slug}",
             [
                 'feedback_id' => $feedback->id,
@@ -363,8 +384,8 @@ class NotificationService
         self::notifyPreviewUsers(
             $preview->id,
             'feedback_disapproved',
-            'Feedback Disapproved',
-            "Feedback '{$feedback->name}' was disapproved in '{$category->name}' for preview '{$preview->name}'",
+            'Delivery Withdrawn',
+            "The delivery of {$feedback->name} in '{$category->name}' was withdrawn for preview '{$preview->name}'",
             "/previews/show/{$preview->slug}",
             [
                 'feedback_id' => $feedback->id,

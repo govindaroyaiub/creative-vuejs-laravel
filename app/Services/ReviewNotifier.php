@@ -1,0 +1,199 @@
+<?php
+
+namespace App\Services;
+
+use App\Events\NotificationCreated;
+use App\Jobs\SendCommentDigest;
+use App\Mail\CommentReplyMail;
+use App\Mail\RoundDecisionMail;
+use App\Models\Comment;
+use App\Models\Notification;
+use App\Models\User;
+use App\Models\newFeedback;
+use App\Models\newPreview;
+use App\Support\PreviewTeam;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+
+/**
+ * Tells people about what clients do in the viewer.
+ *
+ *  - Client comment: a bell item for the team (one per person per round per
+ *    10 minutes, counting up), and an email digest of the round ~10 minutes
+ *    after the last comment (SendCommentDigest).
+ *  - Team reply to a client's thread: an email to that client.
+ *  - Client approves / withdraws / reports an issue: a bell item and an email
+ *    to the team, right away.
+ *
+ * "The team" for email is the preview's uploader and team members; the bell
+ * goes to everyone who can see the preview (NotificationService).
+ */
+class ReviewNotifier
+{
+    public const DIGEST_MINUTES = 10;
+
+    public function commentCreated(Comment $comment): void
+    {
+        $comment->loadMissing(['user', 'guest', 'round.category', 'parent']);
+        $preview = newPreview::find($comment->preview_id);
+        if (! $preview) {
+            return;
+        }
+
+        $fromTeam = $comment->user && PreviewTeam::has($comment->user, $preview);
+
+        if ($fromTeam) {
+            // The team answering a client: email the client who started the thread.
+            if ($comment->parent_id) {
+                $this->emailReply($comment, $preview);
+            }
+
+            return;
+        }
+
+        $this->bellForComment($comment, $preview);
+
+        // Each comment pushes the digest back; the job sends only once things go quiet.
+        SendCommentDigest::dispatch($comment->feedback_id)->delay(now()->addMinutes(self::DIGEST_MINUTES));
+    }
+
+    /** approved | withdrawn | issue_reported */
+    public function roundDecision(newFeedback $round, string $type, string $actor, ?string $note, ?int $userId, ?int $guestId): void
+    {
+        $round->loadMissing('category');
+        $preview = newPreview::find($round->category->preview_id);
+        if (! $preview) {
+            return;
+        }
+
+        [$title, $verb] = match ($type) {
+            'approved' => ['Round approved', 'approved'],
+            'withdrawn' => ['Approval withdrawn', 'withdrew the approval of'],
+            default => ['Issue reported', 'reported an issue with'],
+        };
+        $where = "{$round->name} of {$round->category->name}";
+
+        NotificationService::notifyPreviewUsers(
+            $preview->id,
+            'round_'.$type,
+            $title,
+            "{$actor} {$verb} {$where}".($note ? ': “'.Str::limit($note, 120).'”' : ''),
+            $this->updateLink($preview, $round),
+            ['feedback_id' => $round->id, 'preview_name' => $preview->name, 'note' => $note],
+            $userId,
+            $guestId,
+        );
+
+        foreach ($this->teamEmails($preview, $userId) as $email) {
+            $tone = ['approved' => 'good', 'withdrawn' => 'warn'][$type] ?? 'bad';
+            Mail::to($email)->queue(new RoundDecisionMail($title, "{$actor} {$verb} {$where} ({$preview->name}).", $note, url($this->updateLink($preview, $round)), $tone, "{$round->name} · {$preview->name}"));
+        }
+    }
+
+    /** Where the team answers: the Update page, on that round, with the creative selected. */
+    public function updateLink(newPreview $preview, newFeedback $round, ?Comment $comment = null): string
+    {
+        $q = ['project' => $round->category_id, 'round' => $round->id];
+        if ($comment) {
+            $q['asset'] = "{$comment->asset_type}:{$comment->asset_id}";
+        }
+
+        return '/previews/update/'.$preview->id.'?'.http_build_query($q);
+    }
+
+    /** Emails of the people working on the preview: uploader + team members. */
+    public function teamEmails(newPreview $preview, ?int $exceptUserId = null): array
+    {
+        $ids = array_map('intval', (array) ($preview->team_members ?? []));
+        if ($preview->uploader_id) {
+            $ids[] = (int) $preview->uploader_id;
+        }
+
+        return User::whereIn('id', array_unique($ids))
+            ->when($exceptUserId, fn ($q) => $q->whereKeyNot($exceptUserId))
+            ->whereNotNull('email')
+            ->pluck('email')
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /** "300x250", or the creative's name, for messages. */
+    public static function creativeLabel(Comment $comment): string
+    {
+        $model = [
+            'banner' => \App\Models\newBanner::class, 'video' => \App\Models\newVideo::class,
+            'social' => \App\Models\newSocial::class, 'gif' => \App\Models\newGif::class,
+        ][$comment->asset_type] ?? null;
+        $asset = $model ? $model::with('size')->find($comment->asset_id) : null;
+        $size = $asset?->size;
+
+        return $size?->width ? "{$size->width}x{$size->height}" : ($asset?->name ?: ucfirst($comment->asset_type));
+    }
+
+    private function bellForComment(Comment $comment, newPreview $preview): void
+    {
+        $round = $comment->round;
+        $author = $comment->authorName();
+        $authorKey = $comment->guest_id ? 'g'.$comment->guest_id : 'u'.$comment->user_id;
+        $label = self::creativeLabel($comment);
+        $link = $this->updateLink($preview, $round, $comment);
+        $since = now()->subMinutes(self::DIGEST_MINUTES);
+
+        foreach (NotificationService::previewRecipients($preview->id, $comment->user_id) as $user) {
+            // Still unread from the same person on the same round: count up instead of piling up.
+            $open = Notification::where('user_id', $user->id)
+                ->where('type', 'comment_created')
+                ->where('is_read', false)
+                ->where('created_at', '>=', $since)
+                ->where('data->feedback_id', $round->id)
+                ->where('data->author_key', $authorKey)
+                ->latest('id')
+                ->first();
+
+            if ($open) {
+                $count = (int) ($open->data['count'] ?? 1) + 1;
+                $open->update([
+                    'message' => "{$author} left {$count} comments on {$round->name}",
+                    'data' => array_merge($open->data, ['count' => $count]),
+                ]);
+                continue;
+            }
+
+            $notification = Notification::create([
+                'user_id' => $user->id,
+                'type' => 'comment_created',
+                'title' => 'New comment',
+                'message' => "{$author} commented on {$label} · {$round->name}: “".Str::limit($comment->body, 100).'”',
+                'data' => ['feedback_id' => $round->id, 'author_key' => $authorKey, 'count' => 1, 'preview_name' => $preview->name],
+                'link' => $link,
+                'preview_id' => $preview->id,
+                'actor_id' => $comment->user_id,
+                'guest_id' => $comment->guest_id,
+                'is_read' => false,
+            ]);
+            broadcast(new NotificationCreated($notification))->toOthers();
+        }
+    }
+
+    private function emailReply(Comment $reply, newPreview $preview): void
+    {
+        $root = $reply->parent;
+        $to = $root?->guest?->email ?? (($root?->user && ! PreviewTeam::has($root->user, $preview)) ? $root->user->email : null);
+        if (! $to) {
+            return;
+        }
+
+        $round = $reply->round;
+        $link = url('/previews/review/'.$preview->slug.'?'.http_build_query(['project' => $round->category_id, 'round' => $round->id]));
+        Mail::to($to)->queue(new CommentReplyMail(
+            $reply->authorName(),
+            self::creativeLabel($root),
+            $round->name,
+            $preview->name,
+            $root->body,
+            $reply->body,
+            $link,
+        ));
+    }
+}

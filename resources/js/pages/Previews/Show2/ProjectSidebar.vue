@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, watch, type Component, type Ref } from 'vue'
 import { ImagePlay, Video, Image, GalleryThumbnails, X, Folder, PanelLeftClose, PanelLeftOpen } from 'lucide-vue-next'
+
+/** A component the page around Show2 can dock at the bottom of this card (Review: RoundApproval). */
+const sidebarFooter = inject<Component | null>('sidebarFooter', null)
 
 const props = defineProps<{
   categories: any[]
@@ -348,6 +351,10 @@ const sorted = computed(() =>
             </div>
           </template>
         </div>
+
+        <!-- Optional footer from the page around Show2 (Review docks the
+             round approval card here, at the sidebar's width). -->
+        <component :is="sidebarFooter" v-if="sidebarFooter" docked />
 
         <!-- Credit: lives here instead of floating over the creatives. The card
              is sticky, so it stays in view at the card's bottom edge. -->

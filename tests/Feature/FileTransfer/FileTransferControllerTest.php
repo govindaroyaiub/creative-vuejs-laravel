@@ -22,7 +22,7 @@ uses(RefreshDatabase::class);
  */
 beforeEach(function () {
     $this->user = User::factory()->admin()->create();
-    $this->transferDir = public_path('Transfer Files');
+    $this->transferDir = \App\Support\Media::path('Transfer Files');
     $this->before = File::exists($this->transferDir) ? File::files($this->transferDir) : [];
 });
 
@@ -139,7 +139,7 @@ describe('creating', function () {
         expect($transfer->user_id)->toBe($this->user->id);
         expect($transfer->slug)->toMatch('/^[0-9a-f]{8}-/');
         expect($transfer->file_path)->toStartWith('Transfer Files/assets_');
-        expect(File::exists(public_path($transfer->file_path)))->toBeTrue();
+        expect(File::exists(\App\Support\Media::path($transfer->file_path)))->toBeTrue();
     });
 
     it('records several uploads as a comma joined list', function () {
@@ -158,7 +158,7 @@ describe('creating', function () {
 
         expect($paths)->toHaveCount(2);
         foreach ($paths as $path) {
-            expect(File::exists(public_path($path)))->toBeTrue();
+            expect(File::exists(\App\Support\Media::path($path)))->toBeTrue();
         }
     });
 
@@ -226,7 +226,7 @@ describe('updating', function () {
         ]);
 
         $transfer = FileTransfer::sole();
-        $oldPath = public_path($transfer->file_path);
+        $oldPath = \App\Support\Media::path($transfer->file_path);
         expect(File::exists($oldPath))->toBeTrue();
 
         $this->actingAs($this->user)->post(route('file-transfers-update', $transfer->id), [
@@ -239,7 +239,7 @@ describe('updating', function () {
 
         expect(File::exists($oldPath))->toBeFalse();
         expect($transfer->file_path)->toContain('new_');
-        expect(File::exists(public_path($transfer->file_path)))->toBeTrue();
+        expect(File::exists(\App\Support\Media::path($transfer->file_path)))->toBeTrue();
     });
 
     it('requires a name and client on update', function () {
@@ -260,7 +260,8 @@ describe('deleting', function () {
         ]);
 
         $transfer = FileTransfer::sole();
-        $path = public_path($transfer->file_path);
+        $path = \App\Support\Media::path($transfer->file_path);
+        expect(File::exists($path))->toBeTrue();
 
         $this->actingAs($this->user)->delete(route('file-transfers-delete', $transfer->id));
 

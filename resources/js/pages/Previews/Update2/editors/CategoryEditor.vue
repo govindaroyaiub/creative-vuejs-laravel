@@ -132,7 +132,12 @@ const addFeedback = () => {
             {{ f.name || '(untitled)' }}
           </button>
           <span
-            v-if="f.is_approved === 1"
+            v-if="f.is_delivered === 1"
+            class="ml-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium text-emerald-700 ring-1 ring-emerald-500/40"
+            style="background: rgba(16, 185, 129, 0.14);"
+          >Delivered</span>
+          <span
+            v-else-if="f.is_approved === 1"
             class="ml-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium text-emerald-600 ring-1 ring-emerald-500/30"
             style="background: rgba(16, 185, 129, 0.08);"
           >Approved</span>

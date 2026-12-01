@@ -31,7 +31,10 @@
         <env name="CACHE_STORE" value="array"/>
         <server name="DB_CONNECTION" value="sqlite" force="true"/>
         <server name="DB_DATABASE" value=":memory:" force="true"/>
-        <env name="MAIL_MAILER" value="array"/>
+        <!-- force: Docker sets MAIL_MAILER=smtp (Mailpit); tests must never send. -->
+        <server name="MAIL_MAILER" value="array" force="true"/>
+        <!-- Tests write uploads here, not into the real media folder (App\Support\Media). -->
+        <server name="MEDIA_ROOT" value="storage/framework/testing/media" force="true"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

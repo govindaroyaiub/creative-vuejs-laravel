@@ -40,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Register middleware aliases
         $middleware->alias([
             'enhanced.throttle' => EnhancedRateLimit::class,
+            'noindex' => \App\Http\Middleware\NoIndex::class,
         ]);
 
     })

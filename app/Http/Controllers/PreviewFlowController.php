@@ -28,7 +28,7 @@ class PreviewFlowController extends Controller
             'categories.feedbacks.feedbackSets.versions.socials',
         ]);
 
-        $palette = ColorPalette::find($preview->color_palette_id);
+        $palette = $preview->themePalette();
 
         return Inertia::render('Previews/Flow', [
             'preview' => ['id' => $preview->id, 'name' => $preview->name, 'slug' => $preview->slug],
@@ -63,6 +63,7 @@ class PreviewFlowController extends Controller
                 'is_storyboard' => (bool) $round->is_storyboard,
                 'is_active' => (bool) $round->is_active,
                 'is_approved' => (bool) $round->is_approved,
+                'is_delivered' => (bool) $round->is_delivered,
                 'created_at' => $round->created_at,
                 'versions' => $round->feedbackSets->sortBy('id')->values()->map(fn ($version) => [
                     'id' => $version->id,

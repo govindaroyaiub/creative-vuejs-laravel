@@ -93,7 +93,7 @@ class NewVersionController extends Controller
                 foreach ($version->banners as $banner) {
                     // Delete banner folder/file based on category type
                     if ($folder && $banner->path) {
-                        $bannerPath = public_path($banner->path);
+                        $bannerPath = \App\Support\Media::path($banner->path);
                         if (is_dir($bannerPath)) {
                             File::deleteDirectory($bannerPath);
                         }
@@ -105,14 +105,14 @@ class NewVersionController extends Controller
                 foreach ($version->videos as $video) {
                     // Delete video file
                     if ($folder && $video->path) {
-                        $videoPath = public_path($video->path);
+                        $videoPath = \App\Support\Media::path($video->path);
                         if (file_exists($videoPath)) {
                             @unlink($videoPath);
                         }
                     }
                     // Delete companion banner file
                     if ($folder && $video->companion_banner_path) {
-                        $bannerPath = public_path($video->companion_banner_path);
+                        $bannerPath = \App\Support\Media::path($video->companion_banner_path);
                         if (file_exists($bannerPath)) {
                             @unlink($bannerPath);
                         }
@@ -124,7 +124,7 @@ class NewVersionController extends Controller
                 foreach ($version->socials as $social) {
                     // Delete social image file
                     if ($folder && $social->path) {
-                        $socialPath = public_path($social->path);
+                        $socialPath = \App\Support\Media::path($social->path);
                         if (file_exists($socialPath)) {
                             @unlink($socialPath);
                         }
@@ -136,7 +136,7 @@ class NewVersionController extends Controller
                 foreach ($version->gifs as $gif) {
                     // Delete gif image file
                     if ($folder && $gif->path) {
-                        $gifPath = public_path($gif->path);
+                        $gifPath = \App\Support\Media::path($gif->path);
                         if (file_exists($gifPath)) {
                             @unlink($gifPath);
                         }

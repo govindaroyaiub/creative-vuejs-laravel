@@ -1,12 +1,14 @@
 <script setup lang="ts">
 /**
- * DEMO ONLY: the conversation for one creative, across all its rounds.
+ * The conversation for one creative, across all its rounds (saved on the
+ * server). Only the team can resolve threads.
  * Threads written on an earlier round keep a round tag, so the client sees
  * "Round 1: logo bigger" next to the team's "Done in Round 2".
  */
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import { CheckCircle2, Circle, CornerDownRight, Send, Clock } from 'lucide-vue-next'
 import type { LineageEntry, ReviewDemo } from './useReviewDemo'
+import type { ViewerIdentityApi } from './useViewerIdentity'
 
 const props = defineProps<{
   entry: LineageEntry
@@ -53,20 +55,64 @@ const initials = (name: string) =>
     .slice(0, 2)
     .toUpperCase()
 
+/**
+ * Anyone not logged in says who they are before their first comment (name +
+ * emailed code, once per device). Cancelling keeps the draft.
+ */
+const identity = inject<ViewerIdentityApi | null>('viewerIdentity', null)
+const canResolve = computed(() => !!identity?.viewer.value?.team)
+const signedIn = async () => {
+  if (!identity) return false
+  try {
+    await identity.ensure('to comment')
+    return true
+  } catch {
+    return false
+  }
+}
+
+const sending = ref(false)
+const error = ref('')
+
+const post = async (input: Parameters<ReviewDemo['addComment']>[0]) => {
+  sending.value = true
+  error.value = ''
+  try {
+    await demo.addComment(input)
+    return true
+  } catch (e: any) {
+    if (e?.response?.status === 401) identity?.signOut()
+    error.value = e?.response?.data?.message || 'Your comment could not be saved. Try again.'
+    return false
+  } finally {
+    sending.value = false
+  }
+}
+
 const send = async () => {
-  if (!draft.value.trim()) return
+  if (!draft.value.trim() || sending.value) return
+  if (!(await signedIn())) return
   const t = props.isVideo && attachTime.value ? props.getTime?.() ?? null : null
-  demo.addComment({ entry: props.entry, body: draft.value, timecode: t })
+  if (!(await post({ entry: props.entry, body: draft.value, timecode: t }))) return
   draft.value = ''
   await nextTick()
   listEl.value?.scrollTo({ top: listEl.value.scrollHeight, behavior: 'smooth' })
 }
 
-const sendReply = (rootId: string) => {
-  if (!replyDraft.value.trim()) return
-  demo.addComment({ entry: props.entry, body: replyDraft.value, parentId: rootId })
+const sendReply = async (rootId: string) => {
+  if (!replyDraft.value.trim() || sending.value) return
+  if (!(await signedIn())) return
+  if (!(await post({ entry: props.entry, body: replyDraft.value, parentId: rootId }))) return
   replyDraft.value = ''
   replyTo.value = null
+}
+
+const resolve = async (id: string) => {
+  try {
+    await demo.toggleResolved(id)
+  } catch (e: any) {
+    error.value = e?.response?.data?.message || 'Could not update the comment.'
+  }
 }
 
 const onKey = (e: KeyboardEvent, fn: () => void) => {
@@ -113,14 +159,18 @@ const onKey = (e: KeyboardEvent, fn: () => void) => {
             :title="`Written on ${t.root.roundName}`"
           >{{ t.root.roundName }}</span>
           <button
+            v-if="canResolve"
             type="button"
             class="shrink-0 rounded-full p-1"
             :title="t.root.resolved ? `Resolved by ${t.root.resolved.by}. Click to reopen` : 'Mark resolved'"
-            @click="demo.toggleResolved(t.root.id)"
+            @click="resolve(t.root.id)"
           >
             <CheckCircle2 v-if="t.root.resolved" class="h-4 w-4 text-emerald-500" />
             <Circle v-else class="h-4 w-4" :style="{ color: 'var(--p2-text-subtle)' }" />
           </button>
+          <span v-else-if="t.root.resolved" class="shrink-0 p-1" :title="`Resolved by ${t.root.resolved.by}`">
+            <CheckCircle2 class="h-4 w-4 text-emerald-500" />
+          </span>
         </header>
 
         <p class="mt-2 whitespace-pre-line text-sm leading-relaxed" :style="{ color: 'var(--p2-text)' }">
@@ -173,6 +223,10 @@ const onKey = (e: KeyboardEvent, fn: () => void) => {
 
     <!-- Composer -->
     <div class="shrink-0 border-t p-3" :style="{ borderColor: 'var(--p2-hairline)' }">
+      <p v-if="error" class="mb-2 px-1 text-xs text-rose-500" role="alert">{{ error }}</p>
+      <p v-else-if="identity?.viewer.value" class="mb-1.5 px-1 text-[11px]" :style="{ color: 'var(--p2-text-subtle)' }">
+        Commenting as {{ identity.viewer.value.label }}
+      </p>
       <div class="rv-input flex items-end gap-2 rounded-2xl px-3 py-2">
         <textarea
           v-model="draft"
@@ -184,7 +238,7 @@ const onKey = (e: KeyboardEvent, fn: () => void) => {
         <button
           type="button"
           class="rv-primary grid h-8 w-8 shrink-0 place-items-center rounded-full disabled:opacity-40"
-          :disabled="!draft.trim()"
+          :disabled="!draft.trim() || sending"
           aria-label="Send comment"
           @click="send"
         >

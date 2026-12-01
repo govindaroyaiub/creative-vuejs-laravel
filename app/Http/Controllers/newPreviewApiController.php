@@ -60,17 +60,34 @@ class newPreviewApiController extends Controller
      * Returning empty collections lets the page render its own empty states,
      * which it already has.
      */
-    public function previewPayload(int $previewId): array
+    public function previewPayload(int $previewId, ?int $categoryId = null, ?int $feedbackId = null): array
     {
         $preview = newPreview::with([
             'categories.feedbacks.feedbackSets.versions'
         ])->findOrFail($previewId);
 
+        // The viewer's own pick (from the URL) when it belongs to this preview,
+        // else the default the team set in Update2 (`is_active`). The pick is
+        // never written back: one viewer clicking a round must not change what
+        // everyone else opens on.
         $categories = $preview->categories;
-        $activeCategory = $categories->firstWhere('is_active', 1);
+        $activeCategory = ($categoryId ? $categories->firstWhere('id', $categoryId) : null)
+            ?? $categories->firstWhere('is_active', 1)
+            ?? $categories->first();
         $feedbacks = $activeCategory?->feedbacks ?? collect();
-        $activeFeedback = $feedbacks->firstWhere('is_active', 1);
+        $activeFeedback = ($feedbackId ? $feedbacks->firstWhere('id', $feedbackId) : null)
+            ?? $feedbacks->firstWhere('is_active', 1)
+            ?? $feedbacks->last();
         $feedbackSets = $activeFeedback?->feedbackSets ?? collect();
+
+        // The viewer pages read `is_active` off these lists to highlight the
+        // selection, so mark it here, in this response only.
+        foreach ($categories as $c) {
+            $c->setAttribute('is_active', (int) ($c->id === $activeCategory?->id));
+        }
+        foreach ($feedbacks as $f) {
+            $f->setAttribute('is_active', (int) ($f->id === $activeFeedback?->id));
+        }
 
         return [
             'preview' => $preview,
@@ -80,8 +97,10 @@ class newPreviewApiController extends Controller
             'activeCategory' => $activeCategory,
             'activeFeedback' => $activeFeedback,
             'versions' => $feedbackSets->flatMap->versions,
-            'fileTransfer' => $activeCategory?->file_transfer_id
-                ? FileTransfer::find($activeCategory->file_transfer_id)
+            // Only when the round being viewed is delivered: its own transfer
+            // (an older round keeps showing the files it was delivered with).
+            'fileTransfer' => $activeFeedback
+                ? app(\App\Services\RoundLifecycle::class)->transferFor($activeFeedback)?->only(['id', 'slug', 'name'])
                 : null,
             'assetTree' => $this->assetTree($feedbackSets, $activeCategory?->type),
         ];
@@ -138,71 +157,38 @@ class newPreviewApiController extends Controller
         return $preview;
     }
 
-    public function changeTheme(Request $request, $preview_id, $color_id)
-    {
-        $preview = newPreview::find($preview_id);
-        if (!$preview) {
-            return response()->json(['error' => 'Preview not found'], 404);
-        }
-        $this->assertPreviewVisible($preview);
-
-        // Validate the target palette is real before writing it back.
-        if (!ColorPalette::whereKey($color_id)->exists()) {
-            return response()->json(['error' => 'Color palette not found'], 404);
-        }
-
-        $preview->color_palette_id = (int) $color_id;
-        $preview->save();
-        return response()->json(['success' => true, 'message' => 'Theme changed successfully']);
-    }
-
-    function renderCategories($id)
+    /** The payload for the viewer's selection: ?project=<category id>&round=<feedback id>. */
+    function renderCategories(Request $request, $id)
     {
         $this->assertPreviewVisible(newPreview::findOrFail($id));
 
-        return response()->json($this->previewPayload((int) $id));
+        return response()->json($this->previewPayload(
+            (int) $id,
+            $request->integer('project') ?: null,
+            $request->integer('round') ?: null,
+        ));
     }
 
+    /**
+     * Legacy: older viewers POST here when a project or round is clicked.
+     * They no longer change anything for other viewers; they just answer
+     * with that selection, like renderCategories.
+     */
     function updateActiveCategory($id)
     {
         $category = newCategory::findOrFail($id);
-        $preview = newPreview::findOrFail($category->preview_id);
-        $this->assertPreviewVisible($preview);
+        $this->assertPreviewVisible(newPreview::findOrFail($category->preview_id));
 
-        // Deactivate the others, then activate the target with a direct query.
-        //
-        // Doing it the other way round breaks when the target is already the
-        // active one: the mass update cleared its row, but the in-memory model
-        // still read 1, so `$category->save()` saw nothing dirty and wrote
-        // nothing — leaving the preview with NO active category, after which
-        // renderCategories dereferenced null and the viewer 500'd for everyone.
-        newCategory::where('preview_id', $category->preview_id)
-            ->whereKeyNot($category->getKey())
-            ->update(['is_active' => 0]);
-
-        newCategory::whereKey($category->getKey())->update(['is_active' => 1]);
-        $category->refresh();
-
-        return response()->json($this->previewPayload((int) $category->preview_id));
+        return response()->json($this->previewPayload((int) $category->preview_id, (int) $category->id));
     }
 
     function updateActiveFeedback($id)
     {
         $feedback = newFeedback::findOrFail($id);
-        $preview = newPreview::findOrFail($feedback->category->preview_id);
-        $this->assertPreviewVisible($preview);
+        $category = $feedback->category;
+        $this->assertPreviewVisible(newPreview::findOrFail($category->preview_id));
 
-        // Same shape as updateActiveCategory: exclude the target from the
-        // deactivate and set it with a direct query, so re-selecting the round
-        // that is already active cannot leave the category with none.
-        newFeedback::where('category_id', $feedback->category_id)
-            ->whereKeyNot($feedback->getKey())
-            ->update(['is_active' => 0]);
-
-        newFeedback::whereKey($feedback->getKey())->update(['is_active' => 1]);
-        $feedback->refresh();
-
-        return response()->json($this->previewPayload((int) $feedback->category->preview_id));
+        return response()->json($this->previewPayload((int) $category->preview_id, (int) $category->id, (int) $feedback->id));
     }
 
     /**

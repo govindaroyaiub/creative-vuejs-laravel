@@ -10,7 +10,7 @@
  */
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
-  X, ChevronLeft, ChevronRight, Columns2, RotateCcw, Play, Pause, Check, CircleAlert, SplitSquareHorizontal, ArrowLeftRight,
+  X, ChevronLeft, ChevronRight, Columns2, RotateCcw, Play, Pause, SplitSquareHorizontal, ArrowLeftRight,
 } from 'lucide-vue-next'
 import AssetStage from './AssetStage.vue'
 import CommentThread from './CommentThread.vue'
@@ -212,11 +212,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
 })
 
-const status = computed(() => (current.value ? demo.statusOf(current.value.assetKey) : null))
-const setStatus = (s: 'approved' | 'changes') => {
-  if (!current.value) return
-  demo.setStatus(current.value.assetKey, status.value === s ? null : s)
-}
 
 const getTime = () => mainStage.value?.videoEl?.currentTime ?? leftStage.value?.videoEl?.currentTime ?? null
 const seek = (t: number) => {
@@ -408,28 +403,10 @@ const seek = (t: number) => {
 
           <!-- Feedback column -->
           <aside class="flex min-h-[40vh] w-full shrink-0 flex-col border-t lg:w-[380px] lg:border-l lg:border-t-0" :style="{ borderColor: 'var(--p2-hairline)' }">
-            <div class="shrink-0 border-b p-4" :style="{ borderColor: 'var(--p2-hairline)' }">
-              <p class="p2-label mb-2">Your decision · {{ currentEntry?.roundName }}</p>
-              <div class="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  class="rv-decide"
-                  :class="status === 'approved' ? 'rv-approved' : ''"
-                  @click="setStatus('approved')"
-                >
-                  <Check class="h-4 w-4" /> Approve
-                </button>
-                <button
-                  type="button"
-                  class="rv-decide"
-                  :class="status === 'changes' ? 'rv-changes' : ''"
-                  @click="setStatus('changes')"
-                >
-                  <CircleAlert class="h-4 w-4" /> Request changes
-                </button>
-              </div>
-              <p v-if="!isViewingCurrent" class="mt-2 text-[11px]" :style="{ color: 'var(--p2-text-subtle)' }">
-                You are looking at {{ viewing?.roundName }}. Decisions apply to the current round.
+            <div class="shrink-0 border-b px-4 py-3" :style="{ borderColor: 'var(--p2-hairline)' }">
+              <p class="p2-label">Comments · {{ viewing?.roundName }}</p>
+              <p v-if="!isViewingCurrent" class="mt-1 text-[11px]" :style="{ color: 'var(--p2-text-subtle)' }">
+                You are looking at {{ viewing?.roundName }}. New comments go on this creative in that round.
               </p>
             </div>
 
@@ -562,33 +539,6 @@ const seek = (t: number) => {
   background: var(--p2-surface);
   border: 1px solid var(--p2-border);
   color: var(--p2-text);
-}
-.rv-decide {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  height: 2.5rem;
-  border-radius: 0.875rem;
-  border: 1px solid var(--p2-border);
-  background: var(--p2-surface);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--p2-text);
-  transition: all 200ms var(--p2-ease-expo);
-}
-.rv-decide:hover {
-  border-color: var(--p2-border-strong);
-}
-.rv-approved {
-  border-color: rgb(16 185 129);
-  background: rgb(16 185 129 / 0.12);
-  color: rgb(5 150 105);
-}
-.rv-changes {
-  border-color: rgb(245 158 11);
-  background: rgb(245 158 11 / 0.12);
-  color: rgb(217 119 6);
 }
 .rv-fade-enter-active,
 .rv-fade-leave-active {

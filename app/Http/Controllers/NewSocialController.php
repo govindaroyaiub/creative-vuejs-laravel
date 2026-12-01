@@ -83,7 +83,7 @@ class NewSocialController extends Controller
 
             // Delete previous image file
             if ($social->path) {
-                $oldPath = public_path($social->path);
+                $oldPath = \App\Support\Media::path($social->path);
                 if (file_exists($oldPath)) {
                     @unlink($oldPath);
                 }
@@ -99,7 +99,7 @@ class NewSocialController extends Controller
                 $previewName = $social->version->feedbackSet->feedback->category->preview->name ?? 'social';
                 $extension = $file->extension() ?: 'jpg';
                 $safeName = Str::slug($previewName) . '_' . uniqid() . '.' . $extension;
-                $uploadDir = public_path('uploads/socials');
+                $uploadDir = \App\Support\Media::path('uploads/socials');
                 if (!is_dir($uploadDir)) {
                     mkdir($uploadDir, 0755, true);
                 }
@@ -134,7 +134,7 @@ class NewSocialController extends Controller
 
             // Delete the file from the path
             if ($social->path) {
-                $filePath = public_path($social->path);
+                $filePath = \App\Support\Media::path($social->path);
                 if (file_exists($filePath)) {
                     @unlink($filePath);
                 }

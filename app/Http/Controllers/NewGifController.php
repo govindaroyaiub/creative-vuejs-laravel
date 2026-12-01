@@ -83,7 +83,7 @@ class NewGifController extends Controller
 
             // Delete previous image file
             if ($gif->path) {
-                $oldPath = public_path($gif->path);
+                $oldPath = \App\Support\Media::path($gif->path);
                 if (file_exists($oldPath)) {
                     @unlink($oldPath);
                 }
@@ -98,7 +98,7 @@ class NewGifController extends Controller
                 // Get preview name from related version
                 $previewName = $gif->version->feedbackSet->feedback->category->preview->name ?? 'gif';
                 $safeName = Str::slug($previewName) . '_' . uniqid() . '.gif';
-                $uploadDir = public_path('uploads/gifs');
+                $uploadDir = \App\Support\Media::path('uploads/gifs');
                 if (!is_dir($uploadDir)) {
                     mkdir($uploadDir, 0755, true);
                 }
@@ -145,7 +145,7 @@ class NewGifController extends Controller
 
             // Delete the file from the path
             if ($gif->path) {
-                $filePath = public_path($gif->path);
+                $filePath = \App\Support\Media::path($gif->path);
                 if (file_exists($filePath)) {
                     @unlink($filePath);
                 }

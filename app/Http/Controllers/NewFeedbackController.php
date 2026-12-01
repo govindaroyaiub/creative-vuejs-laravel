@@ -99,7 +99,7 @@ class NewFeedbackController extends Controller
                         foreach ($version->banners as $banner) {
                             // Delete banner folder/file based on category type
                             if ($folder && $banner->path) {
-                                $bannerPath = public_path($banner->path);
+                                $bannerPath = \App\Support\Media::path($banner->path);
                                 if (is_dir($bannerPath)) {
                                     \Illuminate\Support\Facades\File::deleteDirectory($bannerPath);
                                 }
@@ -111,14 +111,14 @@ class NewFeedbackController extends Controller
                         foreach ($version->videos as $video) {
                             // Delete video file
                             if ($folder && $video->path) {
-                                $videoPath = public_path($video->path);
+                                $videoPath = \App\Support\Media::path($video->path);
                                 if (file_exists($videoPath)) {
                                     @unlink($videoPath);
                                 }
                             }
                             // Delete companion banner file
                             if ($folder && $video->companion_banner_path) {
-                                $bannerPath = public_path($video->companion_banner_path);
+                                $bannerPath = \App\Support\Media::path($video->companion_banner_path);
                                 if (file_exists($bannerPath)) {
                                     @unlink($bannerPath);
                                 }
@@ -130,7 +130,7 @@ class NewFeedbackController extends Controller
                         foreach ($version->socials as $social) {
                             // Delete social image file
                             if ($folder && $social->path) {
-                                $socialPath = public_path($social->path);
+                                $socialPath = \App\Support\Media::path($social->path);
                                 if (file_exists($socialPath)) {
                                     @unlink($socialPath);
                                 }
@@ -142,7 +142,7 @@ class NewFeedbackController extends Controller
                         foreach ($version->gifs as $gif) {
                             // Delete gif image file
                             if ($folder && $gif->path) {
-                                $gifPath = public_path($gif->path);
+                                $gifPath = \App\Support\Media::path($gif->path);
                                 if (file_exists($gifPath)) {
                                     @unlink($gifPath);
                                 }
@@ -159,36 +159,24 @@ class NewFeedbackController extends Controller
             $wasActive = $feedback->is_active == 1;
             $categoryId = $feedback->category_id;
 
-            // If feedback is approved, delete associated FileTransfer and files
-            if ($feedback->is_approved && $category->file_transfer_id) {
-                $fileTransfer = FileTransfer::find($category->file_transfer_id);
-                if ($fileTransfer && $fileTransfer->file_path) {
-                    // Get file paths
-                    $filePaths = is_array($fileTransfer->file_path)
-                        ? $fileTransfer->file_path
-                        : explode(',', $fileTransfer->file_path);
-
-                    // Delete each file
-                    if (is_array($filePaths)) {
-                        foreach ($filePaths as $filePath) {
-                            $fullPath = public_path($filePath);
-                            if (file_exists($fullPath)) {
-                                @unlink($fullPath);
-                            }
-                        }
-                    }
-
-                    // Delete the FileTransfer record
-                    $fileTransfer->delete();
+            // A delivered round takes its transfers with it (files included, via
+            // FileTransfer::booted), and the project falls back to its previous
+            // delivery, if any.
+            if ($feedback->is_delivered) {
+                $lifecycle = app(\App\Services\RoundLifecycle::class);
+                foreach ($lifecycle->transfersOf($feedback) as $transfer) {
+                    $transfer->delete();
                 }
-
-                // Clear the file_transfer_id from category
-                $category->file_transfer_id = null;
-                $category->save();
             }
 
             // Delete the feedback itself
             $feedback->delete();
+
+            if ($category->file_transfer_id && ! FileTransfer::whereKey($category->file_transfer_id)->exists()) {
+                $latest = FileTransfer::whereIn('feedback_id', newFeedback::where('category_id', $categoryId)->where('is_delivered', true)->pluck('id'))
+                    ->orderByDesc('id')->value('id');
+                newCategory::whereKey($categoryId)->update(['file_transfer_id' => $latest]);
+            }
 
             // If deleted feedback was active, set last feedback as active (if any)
             if ($wasActive) {
@@ -218,8 +206,9 @@ class NewFeedbackController extends Controller
             $previewId = $feedback->category->preview->id;
             $category = $feedback->category;
 
+            // Legacy upload flow (old Update page): it delivers, so it counts deliveries.
             $totalApprovedFeedbacks = newFeedback::where('category_id', $category->id)
-                ->where('is_approved', true)
+                ->where('is_delivered', true)
                 ->count();
 
             if ($totalApprovedFeedbacks != 0) {
@@ -237,7 +226,7 @@ class NewFeedbackController extends Controller
                         $timestamp = time();
                         $newFileName = $originalName . '_' . $timestamp . '_' . $uniqueId . '.' . $extension;
 
-                        $destinationPath = public_path('Transfer Files');
+                        $destinationPath = \App\Support\Media::path('Transfer Files');
 
                         // Ensure directory exists
                         if (!file_exists($destinationPath)) {
@@ -272,7 +261,10 @@ class NewFeedbackController extends Controller
 
                     newCategory::where('id', $feedback->category_id)->update(['file_transfer_id' => $fileTransfer->id]);
 
-                    $feedback->is_approved = true;
+                    $fileTransfer->feedback_id = $feedback->id;
+                    $fileTransfer->save();
+                    $feedback->is_delivered = true;
+                    $feedback->delivered_at = now();
                     $feedback->save();
 
                     // Notify users about feedback approval
@@ -282,7 +274,7 @@ class NewFeedbackController extends Controller
                 } catch (\Exception $e) {
                     // Clean up uploaded files if database save fails
                     foreach ($filePaths as $filePath) {
-                        $fullPath = public_path($filePath);
+                        $fullPath = \App\Support\Media::path($filePath);
                         if (file_exists($fullPath)) {
                             unlink($fullPath);
                         }
@@ -303,49 +295,20 @@ class NewFeedbackController extends Controller
         }
     }
 
+    /** Legacy route: withdraws the round's delivery (see RoundLifecycle). */
     public function disapprove(newFeedback $newFeedback, $id)
     {
+        $feedback = $newFeedback->findOrFail($id);
+        $this->authorizeFeedback($feedback);
+
         try {
-            // Get the feedback to disapprove
-            $feedback = $newFeedback->findOrFail($id);
-            $this->authorizeFeedback($feedback);
-            $category = $feedback->category;
-
-            $fileTransferId = $category->file_transfer_id;
-            $fileTransfer = FileTransfer::findOrFail($fileTransferId);
-
-            // Check if file_path is not null or empty
-            if ($fileTransfer->file_path) {
-                // Assuming 'file_path' is a string (no need for json_decode)
-                $filePaths = is_array($fileTransfer->file_path) ? $fileTransfer->file_path : explode(',', $fileTransfer->file_path);
-
-                // Make sure filePaths is an array before looping through it
-                if (is_array($filePaths)) {
-                    // Loop through each file and delete
-                    foreach ($filePaths as $filePath) {
-                        // Construct the full path, prefixing with 'public/' and using public_path()
-                        $fullPath = public_path($filePath);
-
-                        // Check if the file exists and delete it
-                        if (file_exists($fullPath)) {
-                            unlink($fullPath); // Delete the file
-                        }
-                    }
-                }
-                // After deleting the files, delete the database record
-                $fileTransfer->delete();
-            }
-
-            newCategory::where('id', $feedback->category_id)->update(['file_transfer_id' => null]);
-            $feedback->is_approved = false;
-            $feedback->save();
-
-            // Notify users about feedback disapproval
-            \App\Services\NotificationService::notifyFeedbackDisapproved($feedback, Auth::id());
-
-            return response('', 200);
-        } catch (\Exception $e) {
-            return response($e->getMessage(), 500);
+            app(\App\Services\RoundLifecycle::class)->withdrawDelivery($feedback, (int) Auth::id(), request('note') ?: 'Delivery withdrawn.');
+        } catch (\DomainException $e) {
+            return response($e->getMessage(), 422);
         }
+
+        \App\Services\NotificationService::notifyFeedbackDisapproved($feedback, Auth::id());
+
+        return response('', 200);
     }
 }

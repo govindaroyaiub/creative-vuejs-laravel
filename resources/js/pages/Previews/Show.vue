@@ -276,18 +276,12 @@ const {
   [() => isFeedbackDescriptionVisible.value && hideFeedbackDescription(), () => isMobileMenuOpen.value && closeMobileMenu()]
 )
 
+// The pick is this viewer's only: it rides in the URL and is never saved
+// (NewPreviewController::viewerPalette reads it on load).
 const changeTheme = (colorId) => {
-  axios.post(`/preview/${props.previewId}/change/theme/${colorId}`)
-    .then(response => {
-      if (response.data.success) {
-        location.reload()
-      } else {
-        alert("Something went wrong changing theme")
-      }
-    })
-    .catch(error => {
-      console.error('Error sending color:', error)
-    })
+  const url = new URL(window.location.href)
+  url.searchParams.set('theme', String(colorId))
+  window.location.assign(url.toString())
 }
 
 // Feedback description
@@ -311,8 +305,9 @@ const mobileMenuPanel = ref(null)
 const menuToggleBtn = ref(null)
 
 // Categories
-const renderCategories = () => {
-  axios.get(`/preview/renderCategories/${props.previewId}`)
+// `project` = the viewer's pick; the server never stores it (see newPreviewApiController::previewPayload).
+const renderCategories = (project = null) => {
+  axios.get(`/preview/renderCategories/${props.previewId}`, { params: { project: project || undefined } })
     .then(response => {
       categories.value = response.data.categories || []
       activeCategory.value = response.data.activeCategory
@@ -334,13 +329,7 @@ const renderCategories = () => {
 }
 
 const updateActiveCategory = (categoryId) => {
-  axios.post(`/preview/updateActiveCategory/${categoryId}`)
-    .then(_response => {
-      renderCategories()
-    })
-    .catch(error => {
-      console.log(error)
-    })
+  renderCategories(categoryId)
 }
 
 // Feedbacks
@@ -1049,7 +1038,7 @@ onUnmounted(() => {
                     <div
                       style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: white; font-size: 0.875rem; font-weight: 500; text-align: center; width: 100%; text-shadow: 1px 1px 2px rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center;">
                       <span style="text-align: center;">{{ feedback.name }}</span>
-                      <div v-if="feedback.is_approved === 1"
+                      <div v-if="feedback.is_delivered === 1"
                         class="w-2 h-2 bg-green-700 rounded-full border border-white animate-pulse-green"
                         style="margin-left: 5px; flex-shrink: 0;"></div>
                     </div>

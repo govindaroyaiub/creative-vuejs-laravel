@@ -1,19 +1,19 @@
 /**
- * DEMO ONLY: state for the review-mode prototype (/previews/review/{slug}).
- *
- * Comments, replies, resolutions and per-creative approvals are kept in this
- * browser's localStorage, keyed by preview. Nothing is sent to the server.
+ * State for the review viewer (/previews/review/{slug}): comments on each
+ * creative, their replies and resolutions, saved on the server
+ * (App\Http\Controllers\ReviewController). Approval is per round, not per
+ * creative (see RoundApproval.vue).
  *
  * "Lineage" is the prototype's stand-in for the real creative-history link: a
  * creative in Round 2 is treated as the next version of the Round 1 creative
  * that sits in the same Version / Set position with the same size. In the real
  * build the uploader confirms this match on the update page.
  */
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive } from 'vue'
+import axios from 'axios'
 
 export type CreativeType = 'banner' | 'gif' | 'video' | 'social'
 export type Viewer = 'client' | 'team'
-export type Status = 'approved' | 'changes'
 
 export interface Author {
   name: string
@@ -52,11 +52,17 @@ export interface RoundItem extends LineageEntry {
   lineageKey: string
 }
 
-interface Persisted {
-  comments: DemoComment[]
-  statuses: Record<string, Status>
-  viewer: Viewer
-  guestName: string
+interface ServerComment {
+  id: number
+  feedback_id: number
+  asset_type: string
+  asset_id: number
+  parent_id: number | null
+  body: string
+  timecode: number | null
+  created_at: string
+  author: Author
+  resolved: { by: string; at: string } | null
 }
 
 export const assetKeyOf = (type: string, asset: any) => `${type}:${asset?.id}`
@@ -78,9 +84,9 @@ export function createReviewDemo(opts: {
   previewId: number | string
   history: Record<string, any[]>
   categories: any[]
-  teamName: string
 }) {
-  const storageKey = `review-demo-v1:${opts.previewId}`
+  /** Round names by id, for comments written on other rounds. */
+  const roundNames = new Map<number, string>()
 
   // ---- Lineage ------------------------------------------------------------
   const typeOfCategory: Record<string, CreativeType> = {}
@@ -99,6 +105,7 @@ export function createReviewDemo(opts: {
     roundsByCat.set(catId, catRounds)
     ;(rounds || []).forEach((round: any, rIdx: number) => {
       const roundEntries: LineageEntry[] = []
+      roundNames.set(round.id, named(round.name) || `Round ${rIdx + 1}`)
       catRounds.push({ roundId: round.id, entries: roundEntries })
       ;(round.sets || []).forEach((set: any, sIdx: number) => {
         ;(set.versions || []).forEach((version: any, vIdx: number) => {
@@ -156,105 +163,43 @@ export function createReviewDemo(opts: {
     return out
   }
 
-  // ---- Persisted state ----------------------------------------------------
-  const load = (): Persisted | null => {
+  // ---- Comments (server) ---------------------------------------------------
+  const state = reactive<{ comments: DemoComment[]; loaded: boolean; error: string }>({ comments: [], loaded: false, error: '' })
+
+  const fromServer = (c: ServerComment): DemoComment => {
+    const assetKey = `${c.asset_type}:${c.asset_id}`
+    return {
+      id: String(c.id),
+      assetKey,
+      lineageKey: lineageKeyOf(assetKey),
+      roundId: c.feedback_id,
+      roundName: roundNames.get(c.feedback_id) ?? 'Round',
+      parentId: c.parent_id ? String(c.parent_id) : null,
+      author: c.author,
+      body: c.body,
+      createdAt: Date.parse(c.created_at),
+      timecode: c.timecode,
+      resolved: c.resolved ? { by: c.resolved.by, at: Date.parse(c.resolved.at) } : null,
+    }
+  }
+
+  const load = async () => {
     try {
-      const raw = localStorage.getItem(storageKey)
-      return raw ? JSON.parse(raw) : null
+      const { data } = await axios.get<ServerComment[]>(`/previews/${opts.previewId}/comments`)
+      state.comments = data.map(fromServer)
+      state.error = ''
     } catch {
-      return null
+      state.error = 'Comments could not be loaded.'
+    } finally {
+      state.loaded = true
     }
   }
+  if (typeof window !== 'undefined') load()
 
-  const state = reactive<Persisted>(
-    load() ?? { comments: [], statuses: {}, viewer: 'client', guestName: 'Sarah Chen' },
-  )
-
-  watch(
-    state,
-    () => {
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(state))
-      } catch {
-        /* private mode: demo still works for this visit */
-      }
-    },
-    { deep: true },
-  )
-
-  const uid = () => Math.random().toString(36).slice(2, 10)
-  const HOUR = 3600_000
-
-  const clientAuthor = (): Author => ({ name: state.guestName || 'Guest', kind: 'client', guest: true })
-  const teamAuthor = (): Author => ({ name: opts.teamName || 'Planet Nine', kind: 'team' })
-
-  /** A few believable threads so the demo is not empty on first open. */
-  const seed = () => {
-    const now = Date.now()
-    const comments: DemoComment[] = []
-    const statuses: Record<string, Status> = {}
-    const add = (e: LineageEntry, body: string, author: Author, ago: number, extra: Partial<DemoComment> = {}) => {
-      const c: DemoComment = {
-        id: uid(),
-        assetKey: e.assetKey,
-        lineageKey: lineageKeyOf(e.assetKey),
-        roundId: e.roundId,
-        roundName: e.roundName,
-        parentId: null,
-        author,
-        body,
-        createdAt: now - ago,
-        ...extra,
-      }
-      comments.push(c)
-      return c
-    }
-
-    for (const rounds of Object.values(opts.history || {})) {
-      const last = rounds?.[rounds.length - 1]
-      if (!last) continue
-      const latest: LineageEntry[] = []
-      for (const list of lineages.values()) {
-        const tail = list[list.length - 1]
-        if (tail && tail.roundId === last.id) latest.push(tail)
-      }
-      latest.sort((a, b) => a.sIdx - b.sIdx || a.vIdx - b.vIdx)
-
-      const client = { name: 'Sarah Chen', kind: 'client' as const, guest: true }
-      const team = teamAuthor()
-
-      // 1st creative: feedback from the previous round, answered and resolved.
-      const first = latest[0]
-      if (first) {
-        const history = lineageOf(first.assetKey)
-        const prev = (history.length > 1 ? history[history.length - 2] : undefined) ?? first
-        const q = add(prev, 'Can the logo be a bit bigger? It gets lost on mobile.', client, 50 * HOUR)
-        add(prev, prev === first ? 'Sure, updating it now.' : `Done, logo is 20% larger in ${first.roundName}.`, team, 30 * HOUR, {
-          parentId: q.id,
-        })
-        q.resolved = { by: team.name, at: now - 30 * HOUR }
-      }
-      // 2nd creative: an open request in the current round.
-      const second = latest[1]
-      if (second) {
-        add(second, 'CTA should read "Shop now", not "Buy now".', client, 3 * HOUR)
-        statuses[second.assetKey] = 'changes'
-      }
-      // 3rd creative: approved.
-      const third = latest[2]
-      if (third) statuses[third.assetKey] = 'approved'
-    }
-
-    state.comments = comments
-    state.statuses = statuses
-  }
-
-  if (!load()) seed()
-
-  const reset = () => {
-    state.viewer = 'client'
-    state.guestName = 'Sarah Chen'
-    seed()
+  const upsert = (c: DemoComment) => {
+    const i = state.comments.findIndex((x) => x.id === c.id)
+    if (i >= 0) state.comments.splice(i, 1, c)
+    else state.comments.push(c)
   }
 
   // ---- Queries ------------------------------------------------------------
@@ -290,10 +235,9 @@ export function createReviewDemo(opts: {
     }
   }
 
-  const statusOf = (assetKey: string): Status | null => state.statuses[assetKey] ?? null
-
   // ---- Mutations ----------------------------------------------------------
-  const addComment = (input: {
+  /** Post a comment or a reply. The caller makes sure the viewer is identified. */
+  const addComment = async (input: {
     entry: LineageEntry
     body: string
     parentId?: string | null
@@ -301,29 +245,24 @@ export function createReviewDemo(opts: {
   }) => {
     const body = input.body.trim()
     if (!body) return
-    state.comments.push({
-      id: uid(),
-      assetKey: input.entry.assetKey,
-      lineageKey: lineageKeyOf(input.entry.assetKey),
-      roundId: input.entry.roundId,
-      roundName: input.entry.roundName,
-      parentId: input.parentId ?? null,
-      author: state.viewer === 'team' ? teamAuthor() : clientAuthor(),
+    const [type, id] = input.entry.assetKey.split(':')
+    const { data } = await axios.post<ServerComment>(`/previews/${opts.previewId}/comments`, {
+      feedback_id: input.entry.roundId,
+      asset_type: type,
+      asset_id: Number(id),
+      parent_id: input.parentId ? Number(input.parentId) : null,
       body,
-      createdAt: Date.now(),
       timecode: input.timecode ?? null,
     })
+    upsert(fromServer(data))
   }
 
-  const toggleResolved = (commentId: string) => {
+  /** Team only (the server checks). */
+  const toggleResolved = async (commentId: string) => {
     const c = state.comments.find((x) => x.id === commentId)
     if (!c) return
-    c.resolved = c.resolved ? null : { by: state.viewer === 'team' ? teamAuthor().name : clientAuthor().name, at: Date.now() }
-  }
-
-  const setStatus = (assetKey: string, status: Status | null) => {
-    if (status) state.statuses[assetKey] = status
-    else delete state.statuses[assetKey]
+    const { data } = await axios.post<ServerComment>(`/comments/${commentId}/${c.resolved ? 'reopen' : 'resolve'}`)
+    upsert(fromServer(data))
   }
 
   // ---- The round on screen + review mode ----------------------------------
@@ -364,11 +303,11 @@ export function createReviewDemo(opts: {
     }
   }
 
-  const roundProgress = computed(() => {
+  /** The round on screen: its id, creatives and open comment threads. */
+  const roundSummary = computed(() => {
     const total = view.round.length
-    const approved = view.round.filter((i) => statusOf(i.assetKey) === 'approved').length
-    const changes = view.round.filter((i) => statusOf(i.assetKey) === 'changes').length
-    return { total, approved, changes }
+    const open = view.round.reduce((n, i) => n + threadsFor(i.assetKey).filter((t) => !t.root.resolved && t.root.roundId === i.roundId).length, 0)
+    return { roundId: view.round[0]?.roundId ?? null, roundName: view.roundName, total, open }
   })
 
   const openReview = (assetKey: string) => {
@@ -386,15 +325,13 @@ export function createReviewDemo(opts: {
     roundsOf,
     threadsFor,
     countFor,
-    statusOf,
     addComment,
     toggleResolved,
-    setStatus,
     trackRound,
-    roundProgress,
+    roundSummary,
     openReview,
     closeReview,
-    reset,
+    reload: load,
   }
 }
 

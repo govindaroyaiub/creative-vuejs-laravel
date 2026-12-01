@@ -16,8 +16,13 @@ class CreateFileTransfersTable extends Migration
             $table->string('name');
             $table->string('client');
             $table->integer('preview_id')->nullable();
+            // The round this transfer delivers. Foreign key added in
+            // create_new_feedback_table (that table does not exist yet here).
+            $table->unsignedBigInteger('feedback_id')->nullable();
             $table->integer('user_id');
             $table->text('file_path');
+            // Delivery choices + a manifest of the zips' contents (DeliveryBuilder).
+            $table->json('options')->nullable();
             $table->timestamps();
 
             $table->index('created_at', 'file_transfers_created_at_idx');

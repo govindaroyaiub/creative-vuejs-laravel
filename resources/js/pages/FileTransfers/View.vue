@@ -50,9 +50,19 @@ const fileExt = (file: string) => {
     const dot = file.lastIndexOf('.');
     return dot >= 0 ? file.slice(dot + 1).toLowerCase() : 'pkg';
 };
+/** "slug/Version B/Talpa_…_300x250.zip" → "Talpa_…_300x250.zip" (older transfers have no folders). */
+const fileName = (file: string) => file.split('/').pop() || file;
+/** Folder inside the delivery, without the transfer's own id folder. */
+const fileFolder = (file: string) => {
+    const parts = file.split('/');
+    return parts.length > 2 ? parts.slice(1, -1).join('/') : '';
+};
 const fileBase = (file: string) => {
-    const dot = file.lastIndexOf('.');
-    return dot >= 0 ? file.slice(0, dot) : file;
+    const name = fileName(file);
+    const dot = name.lastIndexOf('.');
+    const base = dot >= 0 ? name.slice(0, dot) : name;
+    const folder = fileFolder(file);
+    return folder ? `${folder}/${base}` : base;
 };
 const fileUrl = (file: string) => `/Transfer Files/${file}`;
 
@@ -459,7 +469,7 @@ const downloadAll = async () => {
         if (!file) continue;
         const a = document.createElement('a');
         a.href = fileUrl(file);
-        a.download = file;
+        a.download = fileName(file);
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -685,7 +695,7 @@ const copyLink = async () => {
                                 <span class="tabular-nums">{{ formatBytes(fileSizes[b.file]) }}</span>
                             </span>
                         </span>
-                        <a :href="fileUrl(b.file)" :download="b.file" class="ob-fl-btn" @click.stop>
+                        <a :href="fileUrl(b.file)" :download="fileName(b.file)" class="ob-fl-btn" @click.stop>
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                                 class="ob-fl-btn-icon">
                                 <path stroke-linecap="round" stroke-linejoin="round"

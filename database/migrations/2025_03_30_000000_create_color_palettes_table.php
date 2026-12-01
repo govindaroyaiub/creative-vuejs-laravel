@@ -14,19 +14,17 @@ return new class extends Migration
         Schema::create('color_palettes', function (Blueprint $table) {
             $table->id();
             $table->string('name');
+            // The combination in Sanzo Wada's "A Dictionary of Color Combinations".
+            $table->unsignedSmallInteger('wada_no')->nullable();
+            // Two accents (UI only; creatives are never tinted).
             $table->string('primary');
             $table->string('secondary');
-            $table->string('tertiary');
-            $table->string('quaternary');
-            $table->string('quinary');
-            $table->string('senary');
-            $table->string('septenary');
-            $table->string('feedbackTab_inactive_image');
-            $table->string('feedbackTab_active_image');
-            $table->string('rightSideTab_feedback_description_image');
-            $table->string('rightSideTab_color_palette_image');
-            $table->string('header_image');
+            // Optional overrides; otherwise derived from the accents (lib/palette-theme.ts).
+            $table->string('background', 7)->nullable();
+            $table->string('text', 7)->nullable();
             $table->boolean('status')->default(0);
+            // The theme used when neither the preview nor its client has one.
+            $table->boolean('is_default')->default(false);
             $table->timestamps();
         });
     }

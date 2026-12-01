@@ -1,630 +1,451 @@
-<template>
-
-  <Head title="Color Palettes" />
-    <div class="min-h-screen bg-white dark:bg-black">
-      <div class="p-6 space-y-6">
-        <!-- Stats Card -->
-        <div class="bg-white dark:bg-black border-2 border-[#E8E8E8] dark:border-[#222222] rounded-lg p-6">
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div class="flex items-center space-x-4">
-              <div
-                class="p-3 bg-[#F5F5F5] dark:bg-[#111111] border-2 border-[#E8E8E8] dark:border-[#222222] rounded-lg">
-                <svg class="w-6 h-6 text-black dark:text-white lucide lucide-paintbrush-icon lucide-paintbrush"
-                  fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
-                  stroke-linejoin="round">
-                  <path d="m14.622 17.897-10.68-2.913" />
-                  <path
-                    d="M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z" />
-                  <path
-                    d="M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15" />
-                </svg>
-              </div>
-              <div>
-                <p class="text-xs font-mono tracking-wide text-[#666666] dark:text-[#999999]">Total Palettes
-                </p>
-                <p class="text-lg font-bold font-mono tabular-nums text-black dark:text-white">{{ colorPalettes?.length
-                  || 0 }}</p>
-              </div>
-            </div>
-
-            <div class="flex items-center space-x-4">
-              <div
-                class="p-3 bg-[#F5F5F5] dark:bg-[#111111] border-2 border-[#E8E8E8] dark:border-[#222222] rounded-lg">
-                <svg class="w-6 h-6 text-black dark:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                </svg>
-              </div>
-              <div>
-                <p class="text-xs font-mono tracking-wide text-[#666666] dark:text-[#999999]">Active Palettes
-                </p>
-                <p class="text-lg font-bold font-mono tabular-nums text-black dark:text-white">
-                  {{colorPalettes?.filter(p => p.status).length || 0}}
-                </p>
-              </div>
-            </div>
-
-            <div class="flex items-center space-x-4">
-              <div
-                class="p-3 bg-[#F5F5F5] dark:bg-[#111111] border-2 border-[#E8E8E8] dark:border-[#222222] rounded-lg">
-                <svg class="w-6 h-6 text-black dark:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                    d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z">
-                  </path>
-                </svg>
-              </div>
-              <div>
-                <p class="text-xs font-mono tracking-wide text-[#666666] dark:text-[#999999]">Color
-                  Variations</p>
-                <p class="text-lg font-bold font-mono tabular-nums text-black dark:text-white">{{ colorKeys.length }}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Search Section -->
-        <div class="flex items-center space-x-4">
-          <div class="relative w-full">
-            <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 text-[#666666] dark:text-[#999999] w-4 h-4"
-              fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-            </svg>
-            <input v-model="search" type="text" placeholder="Search palettes by name..."
-              class="w-full pl-10 pr-4 py-3 border-2 border-[#CCCCCC] dark:border-[#333333] bg-white dark:bg-black text-[#1A1A1A] dark:text-[#E8E8E8] placeholder-[#666666] dark:placeholder-[#999999] focus:outline-none focus:border-black dark:focus:border-white transition-colors rounded-full" />
-          </div>
-          <button @click="openAddModal"
-            class="w-1/5 inline-flex items-center justify-center px-6 py-3 bg-black dark:bg-white text-white dark:text-black rounded-full hover:bg-white hover:dark:bg-black hover:text-black hover:dark:text-white border-2 border-black dark:border-white transition-colors font-mono tracking-wide text-sm group">
-            <CirclePlus class="w-5 h-5 mr-2 group-hover:rotate-90 transition-transform duration-200" />
-            Add Palette
-          </button>
-        </div>
-
-        <!-- Palettes Grid -->
-        <div v-if="colorPalettes?.length > 0" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-          <div v-for="(palette, index) in colorPalettes" :key="palette.id"
-            class="bg-white dark:bg-black border-2 border-[#E8E8E8] dark:border-[#222222] rounded-lg hover:border-black hover:dark:border-white transition-all duration-200 overflow-hidden group">
-            <!-- Card Header -->
-            <div class="p-4 pb-4">
-              <div class="flex items-center justify-between mb-2">
-                <div class="flex items-center space-x-3">
-                  <div
-                    class="w-10 h-10 bg-white dark:bg-black border-2 border-[#E8E8E8] dark:border-[#222222] rounded-lg flex items-center justify-center">
-                    <span class="font-bold font-mono tabular-nums text-black dark:text-white">#{{ index + 1 }}</span>
-                  </div>
-                  <div>
-                    <h3 class="font-semibold text-black dark:text-white text-sm font-mono">{{
-                      palette.name }}</h3>
-                    <div class="flex items-center mt-1">
-                      <label class="relative inline-flex items-center cursor-pointer">
-                        <input type="checkbox" :checked="palette.status" @change="toggleStatus(palette)"
-                          class="sr-only peer" />
-                        <div
-                          class="w-9 h-5 bg-[#E8E8E8] dark:bg-[#222222] border-2 border-[#CCCCCC] dark:border-[#333333] rounded-full peer peer-checked:bg-black peer-checked:dark:bg-white peer-checked:border-black peer-checked:dark:border-white transition-colors">
-                        </div>
-                        <div
-                          class="absolute left-0.5 top-0.5 w-4 h-4 bg-white dark:bg-black rounded-full transition-transform peer-checked:translate-x-4">
-                        </div>
-                      </label>
-                      <span class="ml-2 text-xs font-mono tracking-wide"
-                        :class="palette.status ? 'text-black dark:text-white' : 'text-[#999999]'">
-                        {{ palette.status ? 'Active' : 'Inactive' }}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Color Swatches -->
-              <div class="mb-4 pt-2">
-                <div class="grid grid-cols-5 gap-1 mb-2">
-                  <div v-for="key in colorKeys" :key="key"
-                    class="group/color p-2 cursor-pointer flex flex-col items-center"
-                    @click="copyColor(palette[key], key)"
-                    :title="`${key.charAt(0).toUpperCase() + key.slice(1)}: ${palette[key]}`">
-                    <div :style="{ backgroundColor: palette[key] }"
-                      class="w-10 h-8 rounded-lg border-2 border-[#CCCCCC] dark:border-[#333333] group-hover/color:scale-110 transition-transform duration-200">
-                    </div>
-                    <p class="text-xs text-[#666666] dark:text-[#999999] mt-1 text-center truncate uppercase font-mono">
-                      {{ key.charAt(0).toUpperCase() + key.slice(1) }}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Card Actions -->
-            <div class="px-6 py-2 bg-[#F5F5F5] dark:bg-[#111111] border-t-2 border-[#E8E8E8] dark:border-[#222222]">
-              <div class="flex justify-end space-x-2">
-                <button @click="openEditModal(palette)"
-                  class="p-2 text-black dark:text-white hover:bg-white hover:dark:bg-black border-2 border-transparent hover:border-black hover:dark:border-white rounded-full transition-all duration-200 group/edit"
-                  title="Edit Palette">
-                  <svg class="w-4 h-4 group-hover/edit:scale-110 transition-transform duration-200" fill="none"
-                    stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z">
-                    </path>
-                  </svg>
-                </button>
-                <button @click="deletePalette(palette.id)"
-                  class="p-2 text-[#D71921] hover:bg-red-100 dark:hover:bg-[#D71921]/20 border-2 border-transparent hover:border-[#D71921] rounded-full transition-all duration-200 group/delete"
-                  title="Delete Palette">
-                  <svg class="w-4 h-4 group-hover/delete:scale-110 transition-transform duration-200" fill="none"
-                    stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16">
-                    </path>
-                  </svg>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Empty State -->
-        <div v-else
-          class="bg-white dark:bg-black border-2 border-[#E8E8E8] dark:border-[#222222] rounded-lg p-12 text-center">
-          <div
-            class="w-20 h-20 mx-auto bg-[#F5F5F5] dark:bg-[#111111] border-2 border-[#E8E8E8] dark:border-[#222222] rounded-full flex items-center justify-center mb-6">
-            <svg class="w-10 h-10 text-[#666666] dark:text-[#999999]" fill="none" stroke="currentColor"
-              viewBox="0 0 24 24" stroke-width="1.5">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zM21 5a2 2 0 00-2-2h-4a2 2 0 00-2 2v12a4 4 0 004 4h4a4 4 0 004-4V5z">
-              </path>
-            </svg>
-          </div>
-          <h3 class="text-base font-semibold text-black dark:text-white mb-2 font-mono">No color palettes found</h3>
-          <p class="text-[#666666] dark:text-[#999999] mb-6 max-w-md mx-auto">
-            {{ search ? 'Try adjusting your search terms' : 'Get started by creating your first color palette' }}
-          </p>
-          <button v-if="!search" @click="openAddModal"
-            class="inline-flex items-center px-6 py-3 bg-black dark:bg-white text-white dark:text-black rounded-full hover:bg-white hover:dark:bg-black hover:text-black hover:dark:text-white border-2 border-black dark:border-white transition-colors font-mono tracking-wide text-sm">
-            <CirclePlus class="w-5 h-5 mr-2" />
-            Create Your First Palette
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Enhanced Modal -->
-    <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
-      @click.self="closeModal">
-      <div
-        class="bg-white dark:bg-[#111111] border-2 border-black dark:border-white rounded-lg w-full max-w-6xl max-h-[90vh] overflow-hidden">
-        <div class="flex items-center justify-between p-4 border-b border-[#E8E8E8] dark:border-[#222222]">
-          <h2 class="text-base font-semibold font-mono text-black dark:text-white">
-            {{ modalMode === 'edit' ? 'Edit color palette' : 'Create new color palette' }}
-          </h2>
-          <button @click="closeModal"
-            class="p-2 text-[#666666] dark:text-[#999999] hover:text-black hover:dark:text-white hover:bg-[#F5F5F5] hover:dark:bg-[#111111] rounded-full transition-all duration-200">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-            </svg>
-          </button>
-        </div>
-
-        <form @submit.prevent="submit" class="p-6 overflow-y-auto max-h-[calc(90vh-140px)]">
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            <!-- Left Column: Basic Info & Colors -->
-            <div class="space-y-6">
-              <!-- Color Inputs -->
-              <div>
-                <label
-                  class="block text-xs font-mono tracking-wide text-[#666666] dark:text-[#999999] mb-2">Color
-                  Variations</label>
-                <div class="grid grid-cols-1 gap-4">
-                  <div v-for="key in colorKeys" :key="key"
-                    class="flex items-center space-x-4 p-4 bg-[#F5F5F5] dark:bg-[#111111] border-2 border-[#CCCCCC] dark:border-[#333333] rounded-lg">
-                    <div class="flex items-center space-x-3 flex-1">
-                      <input type="color" v-model="form[key]"
-                        class="w-12 h-12 border-2 border-[#CCCCCC] dark:border-[#333333] rounded-lg cursor-pointer" />
-                      <div>
-                        <p class="font-semibold text-black dark:text-white font-mono tracking-wide text-sm">
-                          {{ key.charAt(0).toUpperCase() +
-                            key.slice(1) }}</p>
-                        <p class="text-xs text-[#666666] dark:text-[#999999] font-mono">{{ form[key] }}</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Right Column: Images -->
-            <div class="space-y-6">
-              <!-- Header Image -->
-              <!-- Name Input -->
-              <div>
-                <label
-                  class="block text-xs font-mono tracking-wide text-[#666666] dark:text-[#999999] mb-2">Palette
-                  Name</label>
-                <input v-model="form.name" type="text" placeholder="Enter palette name..."
-                  class="w-full px-4 py-3 border-2 border-[#CCCCCC] dark:border-[#333333] rounded-lg bg-white dark:bg-[#111111] text-black dark:text-white placeholder-[#666666] dark:placeholder-[#999999] focus:outline-none focus:border-black dark:focus:border-white transition-colors"
-                  required />
-              </div>
-              <div>
-                <label
-                  class="block text-xs font-mono tracking-wide text-[#666666] dark:text-[#999999] mb-2">Header
-                  Image
-                  (738x294)</label>
-                <div
-                  class="p-4 bg-[#F5F5F5] dark:bg-[#111111] border-2 border-[#CCCCCC] dark:border-[#333333] rounded-lg">
-                  <img v-if="form.header_image_preview" :src="form.header_image_preview"
-                    class="h-16 mb-3 mx-auto rounded border-2 border-[#E8E8E8] dark:border-[#222222]" />
-                  <input type="file" @change="onFileChange('header_image', $event)" accept="image/*"
-                    class="w-full text-xs text-[#666666] dark:text-[#999999] file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-2 file:border-black file:dark:border-white file:text-xs file:uppercase file:font-mono file:tracking-wider file:bg-black file:dark:bg-white file:text-white file:dark:text-black hover:file:bg-white hover:file:dark:bg-black hover:file:text-black hover:file:dark:text-white file:transition-colors" />
-                </div>
-              </div>
-
-              <!-- Feedback Tab Images -->
-              <div>
-                <label
-                  class="block text-xs font-mono tracking-wide text-[#666666] dark:text-[#999999] mb-2">Feedback
-                  Tab
-                  Images (110x33)</label>
-                <div class="space-y-4">
-                  <div
-                    class="p-4 bg-[#F5F5F5] dark:bg-[#111111] border-2 border-[#CCCCCC] dark:border-[#333333] rounded-lg">
-                    <label
-                      class="block text-xs font-mono tracking-wide text-[#666666] dark:text-[#999999] mb-2">Inactive
-                      State</label>
-                    <img v-if="form.feedbackTab_inactive_image_preview" :src="form.feedbackTab_inactive_image_preview"
-                      class="h-12 mb-3 rounded border-2 border-[#E8E8E8] dark:border-[#222222]" />
-                    <input type="file" @change="onFileChange('feedbackTab_inactive_image', $event)" accept="image/*"
-                      class="w-full text-xs text-[#666666] dark:text-[#999999] file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-2 file:border-black file:dark:border-white file:text-xs file:uppercase file:font-mono file:tracking-wider file:bg-black file:dark:bg-white file:text-white file:dark:text-black hover:file:bg-white hover:file:dark:bg-black hover:file:text-black hover:file:dark:text-white file:transition-colors" />
-                  </div>
-
-                  <div
-                    class="p-4 bg-[#F5F5F5] dark:bg-[#111111] border-2 border-[#CCCCCC] dark:border-[#333333] rounded-lg">
-                    <label
-                      class="block text-xs font-mono tracking-wide text-[#666666] dark:text-[#999999] mb-2">Active
-                      State</label>
-                    <img v-if="form.feedbackTab_active_image_preview" :src="form.feedbackTab_active_image_preview"
-                      class="h-12 mb-3 rounded border-2 border-[#E8E8E8] dark:border-[#222222]" />
-                    <input type="file" @change="onFileChange('feedbackTab_active_image', $event)" accept="image/*"
-                      class="w-full text-xs text-[#666666] dark:text-[#999999] file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-2 file:border-black file:dark:border-white file:text-xs file:uppercase file:font-mono file:tracking-wider file:bg-black file:dark:bg-white file:text-white file:dark:text-black hover:file:bg-white hover:file:dark:bg-black hover:file:text-black hover:file:dark:text-white file:transition-colors" />
-                  </div>
-                </div>
-              </div>
-
-              <!-- Right Side Tab Images -->
-              <div>
-                <label
-                  class="block text-xs font-mono tracking-wide text-[#666666] dark:text-[#999999] mb-2">Right
-                  Side Tab
-                  Images (41x137)</label>
-                <div class="space-y-4">
-                  <div
-                    class="p-4 bg-[#F5F5F5] dark:bg-[#111111] border-2 border-[#CCCCCC] dark:border-[#333333] rounded-lg">
-                    <label
-                      class="block text-xs font-mono tracking-wide text-[#666666] dark:text-[#999999] mb-2">Feedback
-                      Description</label>
-                    <img v-if="form.rightSideTab_feedback_description_image_preview"
-                      :src="form.rightSideTab_feedback_description_image_preview"
-                      class="h-12 mb-3 rounded border-2 border-[#E8E8E8] dark:border-[#222222]" />
-                    <input type="file" @change="onFileChange('rightSideTab_feedback_description_image', $event)"
-                      accept="image/*"
-                      class="w-full text-xs text-[#666666] dark:text-[#999999] file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-2 file:border-black file:dark:border-white file:text-xs file:uppercase file:font-mono file:tracking-wider file:bg-black file:dark:bg-white file:text-white file:dark:text-black hover:file:bg-white hover:file:dark:bg-black hover:file:text-black hover:file:dark:text-white file:transition-colors" />
-                  </div>
-
-                  <div
-                    class="p-4 bg-[#F5F5F5] dark:bg-[#111111] border-2 border-[#CCCCCC] dark:border-[#333333] rounded-lg">
-                    <label
-                      class="block text-xs font-mono tracking-wide text-[#666666] dark:text-[#999999] mb-2">Color
-                      Palette
-                      Tab</label>
-                    <img v-if="form.rightSideTab_color_palette_image_preview"
-                      :src="form.rightSideTab_color_palette_image_preview"
-                      class="h-12 mb-3 rounded border-2 border-[#E8E8E8] dark:border-[#222222]" />
-                    <input type="file" @change="onFileChange('rightSideTab_color_palette_image', $event)"
-                      accept="image/*"
-                      class="w-full text-xs text-[#666666] dark:text-[#999999] file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-2 file:border-black file:dark:border-white file:text-xs file:uppercase file:font-mono file:tracking-wider file:bg-black file:dark:bg-white file:text-white file:dark:text-black hover:file:bg-white hover:file:dark:bg-black hover:file:text-black hover:file:dark:text-white file:transition-colors" />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Modal Actions -->
-          <div class="flex justify-end space-x-4 mt-8 pt-6 border-t-2 border-[#E8E8E8] dark:border-[#222222]">
-            <p v-if="!canSubmitPalette"
-              class="mr-auto self-center text-xs font-mono tracking-wide text-[#D71921]">
-              All five images are required ({{ missingImages.length }} still missing).
-            </p>
-            <button type="button" @click="closeModal"
-              class="px-6 py-3 border-2 border-[#CCCCCC] dark:border-[#333333] text-black dark:text-white rounded-full hover:border-black hover:dark:border-white transition-colors font-mono tracking-wide text-sm">
-              Cancel
-            </button>
-            <button type="submit" :disabled="!canSubmitPalette"
-              :title="canSubmitPalette ? undefined : `Add ${missingImages.length} more image(s) first`"
-              class="px-6 py-3 bg-black dark:bg-white text-white dark:text-black rounded-full hover:bg-white hover:dark:bg-black hover:text-black hover:dark:text-white border-2 border-black dark:border-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-mono tracking-wide text-sm">
-              {{ modalMode === 'edit' ? 'Update Palette' : 'Create Palette' }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-</template>
-
 <script setup lang="ts">
-import AppLayout from '@/layouts/AppLayout.vue'
-import { computed, ref, watch } from 'vue'
-import { router } from '@inertiajs/vue3'
-import Swal from 'sweetalert2'
-import { Head } from '@inertiajs/vue3'
-import { CirclePlus } from 'lucide-vue-next'
-
-// Persistent layout — keeps AppLayout (sidebar/backdrop) mounted across
-// Inertia navigations instead of rebuilding it on every page change.
-defineOptions({
-    layout: (h: any, page: any) =>
-        h(AppLayout, { breadcrumbs: [{ title: 'Color Palettes', href: '/color-palettes' }] }, () => page),
-});
-
-const props = defineProps({
-  colorPalettes: Array
-})
-
-const search = ref('')
-
-const colorKeys = [
-  'primary', 'secondary', 'tertiary', 'quaternary', 'quinary', 'senary', 'septenary'
-]
-
-const showModal = ref(false)
-
-const modalMode = ref('add') // 'add' or 'edit'
-const selectedPalette = ref(null)
-
-watch(search, (val) => {
-  router.get(route('color-palettes'), { search: val }, {
-    preserveScroll: true,
-    preserveState: true,
-    replace: true,
-  })
-})
-
-const form = ref({
-  name: '',
-  primary: '#000000',
-  secondary: '#000000',
-  tertiary: '#000000',
-  quaternary: '#000000',
-  quinary: '#000000',
-  senary: '#000000',
-  septenary: '#000000',
-  header_image: null,
-  feedbackTab_inactive_image: null,
-  feedbackTab_active_image: null,
-  rightSideTab_feedback_description_image: null,
-  rightSideTab_color_palette_image: null,
-  header_image_preview: null,
-  feedbackTab_inactive_image_preview: null,
-  feedbackTab_active_image_preview: null,
-  rightSideTab_feedback_description_image_preview: null,
-  rightSideTab_color_palette_image_preview: null,
-})
-
 /**
- * All five image columns on `color_palettes` are NOT NULL and the preview
- * chrome renders them, so a new palette must carry every one. `store()`
- * validates them as required; this stops the user finding out only after a
- * round-trip.
+ * Preview themes. A theme is two accents (the starting set comes from Sanzo
+ * Wada's "A Dictionary of Color Combinations"); background, cards, text and
+ * dark mode are worked out from them (resources/js/lib/palette-theme.ts).
  *
- * Editing is not gated: omitting a file there means "keep the stored image",
- * which is what the controller does.
+ * Every theme shows as a miniature review page, so the team sees exactly what
+ * clients will see. The editor updates that demo live, in light and dark, with
+ * readability checks. Themes colour only the interface: the sample creatives
+ * stay the same on a neutral stage, as real ones do.
  */
-const PALETTE_IMAGE_FIELDS = [
-  'header_image',
-  'feedbackTab_inactive_image',
-  'feedbackTab_active_image',
-  'rightSideTab_feedback_description_image',
-  'rightSideTab_color_palette_image',
-] as const
+import AppLayout from '@/layouts/AppLayout.vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { Head, Link, router, usePage } from '@inertiajs/vue3'
+import Swal from 'sweetalert2'
+import { CirclePlus, Pencil, Trash2, Star, Search, X, Sun, Moon, Check, CircleAlert, BookOpen } from 'lucide-vue-next'
+import PaletteDemo from './PaletteDemo.vue'
+import { deriveTheme, themeChecks } from '@/lib/palette-theme'
+import { comboName, findCombination, pickAccents } from '@/lib/wada'
 
-const missingImages = computed(() =>
-  PALETTE_IMAGE_FIELDS.filter((field) => !(form.value as any)[field]),
-)
+defineOptions({
+  layout: (h: any, page: any) => h(AppLayout, { breadcrumbs: [{ title: 'Color Palettes', href: '/color-palettes' }] }, () => page),
+})
 
-const canSubmitPalette = computed(
-  () => modalMode.value === 'edit' || missingImages.value.length === 0,
-)
-
-function openEditModal(palette) {
-  modalMode.value = 'edit'
-  selectedPalette.value = palette
-  form.value.name = palette.name ?? ''
-  form.value.primary = palette.primary ?? '#000000'
-  form.value.secondary = palette.secondary ?? '#000000'
-  form.value.tertiary = palette.tertiary ?? '#000000'
-  form.value.quaternary = palette.quaternary ?? '#000000'
-  form.value.quinary = palette.quinary ?? '#000000'
-  form.value.senary = palette.senary ?? '#000000'
-  form.value.septenary = palette.septenary ?? '#000000'
-
-  // Updated image field mappings
-  form.value.header_image_preview = palette.header_image
-    ? `/${palette.header_image}` : null
-  form.value.feedbackTab_inactive_image_preview = palette.feedbackTab_inactive_image
-    ? `/${palette.feedbackTab_inactive_image}` : null
-  form.value.feedbackTab_active_image_preview = palette.feedbackTab_active_image
-    ? `/${palette.feedbackTab_active_image}` : null
-  form.value.rightSideTab_feedback_description_image_preview = palette.rightSideTab_feedback_description_image
-    ? `/${palette.rightSideTab_feedback_description_image}` : null
-  form.value.rightSideTab_color_palette_image_preview = palette.rightSideTab_color_palette_image
-    ? `/${palette.rightSideTab_color_palette_image}` : null
-
-  // Reset file inputs
-  form.value.header_image = null
-  form.value.feedbackTab_inactive_image = null
-  form.value.feedbackTab_active_image = null
-  form.value.rightSideTab_feedback_description_image = null
-  form.value.rightSideTab_color_palette_image = null
-
-  showModal.value = true
+interface Palette {
+  id: number
+  name: string
+  wada_no: number | null
+  primary: string
+  secondary: string
+  background: string | null
+  text: string | null
+  status: boolean
+  is_default: boolean
+  clients_count: number
 }
 
-function openAddModal() {
-  modalMode.value = 'add'
-  selectedPalette.value = null
-  Object.assign(form.value, {
-    name: '',
-    primary: '#000000',
-    secondary: '#000000',
-    tertiary: '#000000',
-    quaternary: '#000000',
-    quinary: '#000000',
-    senary: '#000000',
-    septenary: '#000000',
-    header_image: null,
-    feedbackTab_inactive_image: null,
-    feedbackTab_active_image: null,
-    rightSideTab_feedback_description_image: null,
-    rightSideTab_color_palette_image: null,
-    header_image_preview: null,
-    feedbackTab_inactive_image_preview: null,
-    feedbackTab_active_image_preview: null,
-    rightSideTab_feedback_description_image_preview: null,
-    rightSideTab_color_palette_image_preview: null,
-  })
-  showModal.value = true
+const props = defineProps<{ colorPalettes: Palette[]; search: string; maxActive: number }>()
+const page = usePage<any>()
+
+// ---- list ----------------------------------------------------------------
+const search = ref(props.search ?? '')
+let searchTimer: number | undefined
+watch(search, (val) => {
+  window.clearTimeout(searchTimer)
+  searchTimer = window.setTimeout(() => {
+    router.get(route('color-palettes'), { search: val || undefined }, { preserveScroll: true, preserveState: true, replace: true })
+  }, 250)
+})
+
+const activeCount = computed(() => props.colorPalettes.filter((p) => p.status).length)
+const previewMode = ref<'light' | 'dark'>('light')
+
+const toast = (title: string, icon: 'success' | 'error' | 'info' = 'success') =>
+  Swal.fire({ toast: true, position: 'top-end', icon, title, showConfirmButton: false, timer: 1800, timerProgressBar: true })
+
+const showError = () => {
+  const msg = page.props.errors?.status
+  if (msg) toast(String(msg), 'error')
 }
 
-function closeModal() {
-  showModal.value = false
+function toggleStatus(p: Palette) {
+  router.put(route('color-palettes-toggle-status', p.id), { status: !p.status }, { preserveScroll: true, onError: showError, onSuccess: () => toast(p.status ? 'Theme switched off' : 'Theme switched on') })
 }
 
-function copyColor(color, key) {
-  navigator.clipboard.writeText(color).then(() => {
-    Swal.fire({
-      toast: true,
-      position: 'top-end',
-      icon: 'success',
-      title: `Copied: ${color}`,
-      text: `${key.charAt(0).toUpperCase() + key.slice(1)} color copied to clipboard`,
-      showConfirmButton: false,
-      timer: 2000,
-      timerProgressBar: true,
-      customClass: {
-        popup: 'rounded-lg text-sm'
-      }
-    })
-  })
+function makeDefault(p: Palette) {
+  router.put(route('color-palettes-default', p.id), {}, { preserveScroll: true, onSuccess: () => toast(`${p.name} is now the default`) })
 }
 
-function submit() {
-  const data = new FormData()
-  Object.keys(form.value).forEach(k => {
-    if (form.value[k] !== null && form.value[k] !== undefined && !k.endsWith('_preview')) {
-      data.append(k, form.value[k])
-    }
-  })
-  if (modalMode.value === 'edit' && selectedPalette.value) {
-    // Use POST with _method=PUT for file uploads
-    data.append('_method', 'PUT')
-    router.post(`/color-palettes-update/${selectedPalette.value.id}`, data, {
-      onSuccess: () => {
-        showModal.value = false
-        Swal.fire({
-          icon: 'info',
-          title: 'Success!',
-          text: 'Color Palette Updated successfully!',
-          timer: 1000,
-          showConfirmButton: false,
-          toast: true,
-          position: 'top-end',
-          timerProgressBar: true,
-        });
-      }
-    })
-  } else {
-    router.post('/color-palettes/store', data, {
-      onSuccess: () => {
-        showModal.value = false
-        Swal.fire({
-          icon: 'success',
-          title: 'Success!',
-          text: 'Color Palette created successfully!',
-          timer: 1000,
-          showConfirmButton: false,
-          toast: true,
-          position: 'top-end',
-          timerProgressBar: true,
-        });
-      }
-    })
-  }
-}
-
-function deletePalette(id) {
+function remove(p: Palette) {
   Swal.fire({
-    title: 'Are you sure?',
-    text: 'This will permanently delete the color palette.',
+    title: `Delete “${p.name}”?`,
+    text: p.clients_count
+      ? `${p.clients_count} client${p.clients_count === 1 ? '' : 's'} use this theme. They will use the default theme instead.`
+      : 'Previews using it will use the default theme instead.',
     icon: 'warning',
     showCancelButton: true,
     confirmButtonColor: '#ef4444',
-    cancelButtonColor: '#6b7280',
-    confirmButtonText: 'Yes, delete it!',
-    cancelButtonText: 'Cancel',
+    confirmButtonText: 'Delete theme',
     reverseButtons: true,
-    customClass: {
-      popup: 'rounded-lg',
-      confirmButton: 'rounded-full px-6 py-2',
-      cancelButton: 'rounded-full px-6 py-2'
-    }
-  }).then(result => {
-    if (result.isConfirmed) {
-      router.delete(`/color-palettes-delete/${id}`, {
-        onSuccess: () => Swal.fire({
-          title: 'Deleted!',
-          text: 'Color palette deleted successfully.',
-          icon: 'success',
-          timer: 2000,
-          showConfirmButton: false,
-          customClass: { popup: 'rounded-lg' }
-        })
-      })
-    }
+  }).then((r) => {
+    if (r.isConfirmed) router.delete(route('color-palettes-delete', p.id), { preserveScroll: true, onError: showError, onSuccess: () => toast('Theme deleted') })
   })
 }
 
-function toggleStatus(palette) {
-  const newStatus = palette.status ? 0 : 1;
-  router.put(
-    `/color-palettes-toggle-status/${palette.id}`,
-    { status: newStatus },
-    {
-      onSuccess: () => {
-        palette.status = newStatus;
-      }
-    }
-  );
-}
-
-function onFileChange(field, e) {
-  const file = e.target.files[0]
-  if (file) {
-    form.value[field] = file
-    form.value[field + '_preview'] = URL.createObjectURL(file)
+async function copy(hex: string) {
+  try {
+    await navigator.clipboard.writeText(hex)
+    toast(`Copied ${hex}`)
+  } catch {
+    /* clipboard blocked */
   }
 }
+
+// ---- editor --------------------------------------------------------------
+const editing = ref<Palette | null>(null)
+const open = ref(false)
+const saving = ref(false)
+const form = ref({ name: '', wada_no: '' as string | number, primary: '#006eb8', secondary: '#bf5892', background: '', text: '' })
+const autoBg = ref(true)
+const autoText = ref(true)
+const errors = computed<Record<string, string>>(() => page.props.errors ?? {})
+
+function openNew() {
+  editing.value = null
+  form.value = { name: '', wada_no: '', primary: '#006eb8', secondary: '#bf5892', background: '', text: '' }
+  autoBg.value = true
+  autoText.value = true
+  open.value = true
+}
+/** "Use as theme" on the Wada Collection page: open the editor filled from that combination. */
+function openFromWada(no: number) {
+  const combo = findCombination(no)
+  if (!combo) return
+  const [a1, a2] = pickAccents(combo)
+  openNew()
+  form.value = { name: comboName(combo, [a1, a2]), wada_no: no, primary: a1, secondary: a2, background: '', text: '' }
+}
+onMounted(() => {
+  const no = Number(new URLSearchParams(window.location.search).get('wada'))
+  if (no) {
+    openFromWada(no)
+    window.history.replaceState(window.history.state, '', window.location.pathname)
+  }
+})
+
+function openEdit(p: Palette) {
+  editing.value = p
+  form.value = { name: p.name, wada_no: p.wada_no ?? '', primary: p.primary, secondary: p.secondary, background: p.background ?? '', text: p.text ?? '' }
+  autoBg.value = !p.background
+  autoText.value = !p.text
+  open.value = true
+}
+
+/** What the demo and the checks use while editing. */
+const draft = computed(() => ({
+  primary: form.value.primary,
+  secondary: form.value.secondary,
+  background: autoBg.value ? null : form.value.background || null,
+  text: autoText.value ? null : form.value.text || null,
+}))
+const derived = computed(() => deriveTheme(draft.value))
+const checks = computed(() => themeChecks(derived.value))
+
+// When switching an override on, start from the derived colour.
+watch(autoBg, (auto) => { if (!auto && !form.value.background) form.value.background = derived.value.light.bg })
+watch(autoText, (auto) => { if (!auto && !form.value.text) form.value.text = derived.value.light.text })
+
+const normHex = (v: string) => (/^#?[0-9a-fA-F]{6}$/.test(v.trim()) ? '#' + v.trim().replace('#', '').toLowerCase() : v)
+
+function save() {
+  const data = {
+    name: form.value.name.trim(),
+    wada_no: form.value.wada_no === '' ? null : Number(form.value.wada_no),
+    primary: normHex(form.value.primary),
+    secondary: normHex(form.value.secondary),
+    background: autoBg.value ? null : normHex(form.value.background),
+    text: autoText.value ? null : normHex(form.value.text),
+  }
+  const opts = {
+    preserveScroll: true,
+    onStart: () => (saving.value = true),
+    onFinish: () => (saving.value = false),
+    onSuccess: () => {
+      open.value = false
+      toast(editing.value ? 'Theme saved' : 'Theme created, switch it on when ready')
+    },
+  }
+  if (editing.value) router.put(route('color-palettes-update', editing.value.id), data, opts)
+  else router.post(route('color-palettes-store'), data, opts)
+}
+
+const overrides = computed(() => [
+  { key: 'background' as const, label: 'Background', auto: autoBg.value, derived: derived.value.light.bg },
+  { key: 'text' as const, label: 'Text', auto: autoText.value, derived: derived.value.light.text },
+])
+const toggleOverride = (key: 'background' | 'text') => {
+  if (key === 'background') autoBg.value = !autoBg.value
+  else autoText.value = !autoText.value
+}
+
+const colorFields = [
+  { key: 'primary', label: 'Accent', hint: 'Round tabs, buttons, highlights' },
+  { key: 'secondary', label: 'Accent 2', hint: 'Chips, secondary highlights' },
+] as const
 </script>
 
+<template>
+  <Head title="Color Palettes" />
+
+  <div class="min-h-screen bg-white dark:bg-black">
+    <div class="space-y-6 p-6">
+      <!-- Header -->
+      <div class="flex flex-wrap items-end gap-4">
+        <div class="min-w-0 flex-1">
+          <h1 class="text-2xl font-semibold tracking-tight text-black dark:text-white">Themes</h1>
+          <p class="mt-1 text-sm text-[#666666] dark:text-[#999999]">
+            {{ colorPalettes.length }} themes · <span class="tabular-nums">{{ activeCount }} of {{ maxActive }}</span> switched on.
+            Themes colour the review page's interface. Creatives always show on a neutral background.
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="relative">
+            <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#999999]" />
+            <input
+              v-model="search"
+              type="search"
+              placeholder="Search name, hex or Wada №"
+              aria-label="Search themes"
+              class="w-64 rounded-full border-2 border-[#CCCCCC] bg-white py-2 pl-9 pr-4 text-sm text-[#1A1A1A] placeholder-[#999999] focus:border-black focus:outline-none dark:border-[#333333] dark:bg-black dark:text-[#E8E8E8] dark:focus:border-white"
+            />
+          </div>
+          <div class="flex rounded-full border-2 border-[#E8E8E8] p-0.5 dark:border-[#222222]" role="radiogroup" aria-label="Preview mode">
+            <button
+              v-for="m in (['light', 'dark'] as const)"
+              :key="m"
+              type="button"
+              role="radio"
+              :aria-checked="previewMode === m"
+              class="grid h-8 w-8 place-items-center rounded-full text-[#666666] transition dark:text-[#999999]"
+              :class="previewMode === m ? 'bg-black text-white dark:bg-white dark:text-black' : ''"
+              :title="m === 'light' ? 'Preview themes in light mode' : 'Preview themes in dark mode'"
+              @click="previewMode = m"
+            >
+              <Sun v-if="m === 'light'" class="h-4 w-4" />
+              <Moon v-else class="h-4 w-4" />
+            </button>
+          </div>
+          <Link
+            :href="route('color-palettes-wada')"
+            class="inline-flex items-center gap-2 rounded-full border-2 border-[#E8E8E8] px-4 py-2 text-sm font-medium text-black transition hover:border-black dark:border-[#222222] dark:text-white dark:hover:border-white"
+          >
+            <BookOpen class="h-4 w-4" /> Wada collection
+          </Link>
+          <button
+            type="button"
+            class="inline-flex items-center gap-2 rounded-full border-2 border-black bg-black px-5 py-2 text-sm font-medium text-white transition hover:bg-white hover:text-black dark:border-white dark:bg-white dark:text-black dark:hover:bg-black dark:hover:text-white"
+            @click="openNew"
+          >
+            <CirclePlus class="h-4 w-4" /> New theme
+          </button>
+        </div>
+      </div>
+
+      <!-- Themes -->
+      <p v-if="!colorPalettes.length" class="rounded-lg border-2 border-[#E8E8E8] p-10 text-center text-sm text-[#666666] dark:border-[#222222]">
+        No themes match “{{ search }}”.
+      </p>
+      <div v-else class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <article
+          v-for="p in colorPalettes"
+          :key="p.id"
+          class="flex flex-col gap-3 rounded-xl border-2 p-3 transition"
+          :class="p.status ? 'border-[#E8E8E8] dark:border-[#222222]' : 'border-dashed border-[#E8E8E8] opacity-70 dark:border-[#222222]'"
+        >
+          <PaletteDemo :palette="p" :mode="previewMode" />
+
+          <div class="flex items-start gap-3 px-1">
+            <div class="min-w-0 flex-1">
+              <h2 class="flex items-center gap-2 text-sm font-semibold text-black dark:text-white">
+                <span class="truncate">{{ p.name }}</span>
+                <span v-if="p.is_default" class="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                  <Star class="h-3 w-3" /> Default
+                </span>
+              </h2>
+              <p class="mt-0.5 text-xs text-[#666666] dark:text-[#999999]">
+                <span v-if="p.wada_no">Wada № {{ p.wada_no }} · </span>
+                {{ p.clients_count }} client{{ p.clients_count === 1 ? '' : 's' }}
+              </p>
+            </div>
+            <!-- swatches: click to copy -->
+            <div class="flex shrink-0 gap-1">
+              <button
+                v-for="hex in [p.primary, p.secondary]"
+                :key="hex"
+                type="button"
+                class="h-7 w-7 rounded-md ring-1 ring-black/10 transition hover:scale-110 dark:ring-white/15"
+                :style="{ background: hex }"
+                :title="`Copy ${hex}`"
+                :aria-label="`Copy ${hex}`"
+                @click="copy(hex)"
+              />
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 border-t-2 border-[#F0F0F0] px-1 pt-3 dark:border-[#1A1A1A]">
+            <!-- on / off -->
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="p.status"
+              class="relative h-6 w-11 shrink-0 rounded-full transition"
+              :class="p.status ? 'bg-black dark:bg-white' : 'bg-[#DDDDDD] dark:bg-[#333333]'"
+              :title="p.status ? 'Switched on: clients can pick it' : 'Switched off'"
+              @click="toggleStatus(p)"
+            >
+              <span
+                class="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all dark:bg-black"
+                :class="p.status ? 'left-[1.375rem]' : 'left-0.5'"
+              />
+            </button>
+            <span class="text-xs text-[#666666] dark:text-[#999999]">{{ p.status ? 'On' : 'Off' }}</span>
+
+            <span class="ml-auto flex items-center gap-1">
+              <button
+                v-if="!p.is_default"
+                type="button"
+                class="rounded-full px-3 py-1.5 text-xs font-medium text-[#666666] transition hover:bg-[#F5F5F5] hover:text-black dark:text-[#999999] dark:hover:bg-[#111111] dark:hover:text-white"
+                @click="makeDefault(p)"
+              >
+                Make default
+              </button>
+              <button type="button" class="grid h-8 w-8 place-items-center rounded-full text-black transition hover:bg-[#F5F5F5] dark:text-white dark:hover:bg-[#111111]" title="Edit" aria-label="Edit theme" @click="openEdit(p)">
+                <Pencil class="h-4 w-4" />
+              </button>
+              <button
+                v-if="!p.is_default"
+                type="button"
+                class="grid h-8 w-8 place-items-center rounded-full text-[#D71921] transition hover:bg-red-50 dark:hover:bg-[#D71921]/15"
+                title="Delete"
+                aria-label="Delete theme"
+                @click="remove(p)"
+              >
+                <Trash2 class="h-4 w-4" />
+              </button>
+            </span>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <!-- Editor -->
+    <Transition name="sheet">
+      <div v-if="open" class="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-sm" @click.self="open = false">
+        <aside class="flex h-full w-full max-w-3xl flex-col bg-white shadow-2xl dark:bg-black" role="dialog" aria-modal="true" :aria-label="editing ? 'Edit theme' : 'New theme'">
+          <header class="flex items-center gap-3 border-b-2 border-[#E8E8E8] px-6 py-4 dark:border-[#222222]">
+            <h2 class="text-lg font-semibold text-black dark:text-white">{{ editing ? 'Edit theme' : 'New theme' }}</h2>
+            <button type="button" class="ml-auto grid h-9 w-9 place-items-center rounded-full hover:bg-[#F5F5F5] dark:hover:bg-[#111111]" aria-label="Close" @click="open = false">
+              <X class="h-5 w-5 text-black dark:text-white" />
+            </button>
+          </header>
+
+          <div class="grid min-h-0 flex-1 gap-6 overflow-y-auto p-6 lg:grid-cols-[1fr_1.1fr]">
+            <!-- fields -->
+            <form id="theme-form" class="space-y-5" @submit.prevent="save">
+              <div>
+                <label for="theme-name" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#666666] dark:text-[#999999]">Name</label>
+                <input id="theme-name" v-model="form.name" required maxlength="255" class="w-full rounded-lg border-2 border-[#CCCCCC] bg-white px-3 py-2 text-sm text-black focus:border-black focus:outline-none dark:border-[#333333] dark:bg-black dark:text-white dark:focus:border-white" placeholder="e.g. Blue & Eupatorium Purple" />
+                <p v-if="errors.name" class="mt-1 text-xs text-red-600">{{ errors.name }}</p>
+              </div>
+              <div>
+                <label for="theme-wada" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#666666] dark:text-[#999999]">Wada combination № <span class="font-normal normal-case tracking-normal">(optional)</span></label>
+                <input id="theme-wada" v-model="form.wada_no" type="number" min="1" max="348" class="w-32 rounded-lg border-2 border-[#CCCCCC] bg-white px-3 py-2 text-sm tabular-nums text-black focus:border-black focus:outline-none dark:border-[#333333] dark:bg-black dark:text-white dark:focus:border-white" placeholder="1–348" />
+                <p v-if="errors.wada_no" class="mt-1 text-xs text-red-600">{{ errors.wada_no }}</p>
+                <p class="mt-1 text-xs text-[#999999]">
+                  Looking for colours?
+                  <Link :href="route('color-palettes-wada')" class="font-medium text-black underline-offset-2 hover:underline dark:text-white">Browse the Wada collection</Link>
+                  and pick “Use as theme”.
+                </p>
+              </div>
+
+              <div v-for="f in colorFields" :key="f.key">
+                <label :for="`theme-${f.key}`" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#666666] dark:text-[#999999]">{{ f.label }}</label>
+                <div class="flex items-center gap-2">
+                  <input :id="`theme-${f.key}-picker`" v-model="form[f.key]" type="color" class="h-10 w-12 cursor-pointer rounded-lg border-2 border-[#CCCCCC] bg-transparent p-0.5 dark:border-[#333333]" :aria-label="`${f.label} colour picker`" />
+                  <input :id="`theme-${f.key}`" v-model="form[f.key]" class="w-32 rounded-lg border-2 border-[#CCCCCC] bg-white px-3 py-2 font-mono text-sm text-black focus:border-black focus:outline-none dark:border-[#333333] dark:bg-black dark:text-white dark:focus:border-white" maxlength="7" />
+                  <span class="text-xs text-[#999999]">{{ f.hint }}</span>
+                </div>
+                <p v-if="errors[f.key]" class="mt-1 text-xs text-red-600">{{ errors[f.key] }}</p>
+              </div>
+
+              <fieldset class="space-y-3 rounded-lg border-2 border-[#F0F0F0] p-4 dark:border-[#1A1A1A]">
+                <legend class="px-1 text-xs font-semibold uppercase tracking-wider text-[#666666] dark:text-[#999999]">Light mode overrides</legend>
+                <p class="text-xs text-[#999999]">Normally worked out from the accents. Override only if a client asks for an exact colour.</p>
+                <div v-for="o in overrides" :key="o.key" class="flex flex-wrap items-center gap-2">
+                  <label class="inline-flex w-28 items-center gap-2 text-sm text-black dark:text-white">
+                    <input
+                      :id="`theme-auto-${o.key}`"
+                      type="checkbox"
+                      class="h-4 w-4 accent-black"
+                      :checked="!o.auto"
+                      @change="toggleOverride(o.key)"
+                    />
+                    {{ o.label }}
+                  </label>
+                  <template v-if="!o.auto">
+                    <input :id="`theme-${o.key}-picker`" v-model="form[o.key]" type="color" class="h-9 w-11 cursor-pointer rounded-lg border-2 border-[#CCCCCC] bg-transparent p-0.5 dark:border-[#333333]" :aria-label="`${o.label} colour picker`" />
+                    <input :id="`theme-${o.key}`" v-model="form[o.key]" class="w-28 rounded-lg border-2 border-[#CCCCCC] bg-white px-2 py-1.5 font-mono text-sm text-black dark:border-[#333333] dark:bg-black dark:text-white" maxlength="7" />
+                  </template>
+                  <span v-else class="font-mono text-xs text-[#999999]">auto · {{ o.derived }}</span>
+                </div>
+              </fieldset>
+            </form>
+
+            <!-- live demo -->
+            <div class="space-y-3">
+              <p class="text-xs font-semibold uppercase tracking-wider text-[#666666] dark:text-[#999999]">What clients will see</p>
+              <PaletteDemo :palette="draft" mode="light" />
+              <PaletteDemo :palette="draft" mode="dark" />
+              <ul class="flex flex-wrap gap-1.5" aria-label="Readability checks">
+                <li
+                  v-for="c in checks"
+                  :key="c.label"
+                  class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium tabular-nums"
+                  :class="c.ok ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' : 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300'"
+                  :title="`Needs ${c.min}:1`"
+                >
+                  <Check v-if="c.ok" class="h-3 w-3" />
+                  <CircleAlert v-else class="h-3 w-3" />
+                  {{ c.label }} {{ c.ratio.toFixed(1) }}:1
+                </li>
+              </ul>
+              <p class="text-xs text-[#999999]">Accents are nudged slightly lighter or darker where needed so text and buttons stay readable.</p>
+            </div>
+          </div>
+
+          <footer class="flex items-center justify-end gap-2 border-t-2 border-[#E8E8E8] px-6 py-4 dark:border-[#222222]">
+            <button type="button" class="rounded-full px-5 py-2 text-sm font-medium text-black hover:bg-[#F5F5F5] dark:text-white dark:hover:bg-[#111111]" @click="open = false">Cancel</button>
+            <button
+              type="submit"
+              form="theme-form"
+              :disabled="saving"
+              class="rounded-full border-2 border-black bg-black px-6 py-2 text-sm font-medium text-white transition hover:bg-white hover:text-black disabled:opacity-60 dark:border-white dark:bg-white dark:text-black dark:hover:bg-black dark:hover:text-white"
+            >
+              {{ saving ? 'Saving…' : editing ? 'Save theme' : 'Create theme' }}
+            </button>
+          </footer>
+        </aside>
+      </div>
+    </Transition>
+  </div>
+</template>
+
 <style scoped>
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.sheet-enter-active,
+.sheet-leave-active {
+  transition: opacity 200ms ease;
 }
-
-.group:hover .group-hover\:scale-110 {
-  transform: scale(1.1);
+.sheet-enter-active aside,
+.sheet-leave-active aside {
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sheet-enter-from,
+.sheet-leave-to {
+  opacity: 0;
+}
+.sheet-enter-from aside,
+.sheet-leave-to aside {
+  transform: translateX(2rem);
 }
 </style>

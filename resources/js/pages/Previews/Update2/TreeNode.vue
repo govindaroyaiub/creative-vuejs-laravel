@@ -4,7 +4,7 @@ import {
   ChevronRight, ChevronDown,
   Image as ImageIcon, Film, Share2, Sparkles,
   Folder, MessageSquare, Layers, GitBranch,
-  CheckCircle2,
+  CheckCircle2, PackageCheck,
 } from 'lucide-vue-next'
 import type { NodeKind, PreviewTree, AssetType } from './usePreviewTree'
 import { isDbId } from './usePreviewTree'
@@ -160,10 +160,17 @@ const childAssetType = computed<AssetType | undefined>(() =>
       <span class="min-w-0 flex-1 truncate font-medium">{{ label }}</span>
 
       <!-- Status badges -->
+      <PackageCheck
+        v-if="kind === 'feedback' && node.is_delivered === 1"
+        class="h-3 w-3 shrink-0"
+        :class="isSelected ? 'text-white/90' : 'text-emerald-600'"
+        aria-label="Delivered"
+      />
       <CheckCircle2
-        v-if="kind === 'feedback' && node.is_approved === 1"
+        v-else-if="kind === 'feedback' && node.is_approved === 1"
         class="h-3 w-3 shrink-0"
         :class="isSelected ? 'text-white/90' : 'text-emerald-500'"
+        aria-label="Approved"
       />
       <span
         v-if="isUnsaved"

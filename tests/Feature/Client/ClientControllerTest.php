@@ -69,27 +69,52 @@ it('creates a client with a logo', function () {
     expect(file_exists(public_path('logos/' . $client->logo)))->toBeTrue();
 });
 
-it('still requires a name, website and palette', function () {
+it('still requires a name, website and logo, but not a theme', function () {
     $this->actingAs($this->user)
         ->post(route('clients-store'), [])
-        ->assertSessionHasErrors(['name', 'website', 'color_palette_id', 'logo']);
+        ->assertSessionHasErrors(['name', 'website', 'logo'])
+        ->assertSessionDoesntHaveErrors('color_palette_id');
 
     expect(Client::count())->toBe(0);
 });
 
-it('refuses an update that clears the colour palette', function () {
-    // The column is NOT NULL and store() requires a palette, so update() must
-    // too — it used to validate `nullable` and then write null.
+it('creates a client without a theme (uses the default)', function () {
+    $this->actingAs($this->user)
+        ->post(route('clients-store'), [
+            'name' => 'Talpa',
+            'website' => 'https://talpa.nl',
+            'color_palette_id' => '',
+            'logo' => UploadedFile::fake()->image('talpa.png'),
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect(Client::sole()->color_palette_id)->toBeNull();
+});
+
+it('clears the theme on update so the client uses the default', function () {
     $client = Client::factory()->create(['color_palette_id' => $this->palette->id]);
 
     $this->actingAs($this->user)
         ->post(route('clients-update', $client->id), [
             'name' => 'Renamed',
             'website' => 'https://example.com',
+            'color_palette_id' => '',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($client->fresh()->color_palette_id)->toBeNull();
+});
+
+it('refuses a theme that does not exist', function () {
+    $client = Client::factory()->create(['color_palette_id' => $this->palette->id]);
+
+    $this->actingAs($this->user)
+        ->post(route('clients-update', $client->id), [
+            'name' => 'Renamed',
+            'website' => 'https://example.com',
+            'color_palette_id' => 999999,
         ])
         ->assertSessionHasErrors('color_palette_id');
-
-    expect($client->fresh()->color_palette_id)->toBe($this->palette->id);
 });
 
 it('keeps the existing logo when an update sends no new file', function () {

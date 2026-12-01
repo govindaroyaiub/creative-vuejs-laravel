@@ -19,6 +19,7 @@ class Notification extends Model
         'link',
         'preview_id',
         'actor_id',
+        'guest_id',
         'is_read',
         'read_at',
     ];

@@ -216,11 +216,13 @@ export function createPreviewTree(initialPreview: any) {
    * the Round clients currently see in the viewer. Other Rounds stay closed.
    * No active Round: the newest one.
    */
-  const expandActiveRound = (categoryId: any) => {
+  /** Open a category and one round all the way down: `roundId` if it is in this category, else the active one. */
+  const expandActiveRound = (categoryId: any, roundId?: any) => {
     const c = findCategory(categoryId)
     if (!c) return
     const rounds = c.feedbacks || []
-    const round = rounds.find((f: any) => f.is_active) ?? rounds[rounds.length - 1]
+    const round = (roundId ? rounds.find((f: any) => f.id === roundId) : null)
+      ?? rounds.find((f: any) => f.is_active) ?? rounds[rounds.length - 1]
     const next = new Set(expanded.value)
     next.add(`category:${c.id}`)
     if (round) {
@@ -261,6 +263,7 @@ export function createPreviewTree(initialPreview: any) {
       description,
       is_active: 0,
       is_approved: 0,
+      is_delivered: 0,
       category_id: categoryId,
       feedback_sets: [] as any[],
     }

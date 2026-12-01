@@ -114,7 +114,7 @@ watch(
         <span class="inline-flex items-center gap-1.5">
           {{ f.name }}
           <CheckCircle2
-            v-if="f.is_approved === 1"
+            v-if="f.is_approved === 1 || f.is_delivered === 1"
             class="h-3.5 w-3.5"
             :class="f.id === activeFeedback?.id ? 'text-white/90' : 'text-emerald-500'"
           />

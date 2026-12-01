@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { ArrowLeft, Save, ExternalLink, Loader2, Copy, Check, Pencil, History, FlaskConical } from 'lucide-vue-next'
 import { ref } from 'vue'
+import HeaderActions from '@/components/HeaderActions.vue'
 
 const props = defineProps<{
   previewName: string
@@ -165,6 +166,9 @@ const dirtyLabel = computed(() => {
         <Save v-else class="h-3.5 w-3.5" />
         {{ isSaving ? `Saving… ${elapsedLabel}` : 'Save All' }}
       </button>
+
+      <div class="hidden h-7 w-px sm:block" :style="{ background: 'var(--p2-border)' }" />
+      <HeaderActions variant="editor" />
     </div>
   </header>
 </template>

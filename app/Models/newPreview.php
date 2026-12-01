@@ -59,6 +59,14 @@ class newPreview extends Model
         return $this->belongsTo(ColorPalette::class);
     }
 
+    /** The theme to show: the preview's own, else its client's, else the default theme. */
+    public function themePalette(): ?ColorPalette
+    {
+        return ColorPalette::find($this->color_palette_id)
+            ?? ($this->client_id ? Client::find($this->client_id)?->colorPalette : null)
+            ?? ColorPalette::fallback();
+    }
+
     public function categories()
     {
         return $this->hasMany(newCategory::class, 'preview_id');
