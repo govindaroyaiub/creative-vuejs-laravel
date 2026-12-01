@@ -90,6 +90,37 @@ class ReviewNotifier
         }
     }
 
+    /**
+     * A teammate changed a round's state in the Update page (an approval given
+     * by email/phone, or taken back). Bell only: the rest of the team should
+     * know the round is (no longer) ready to deliver; no email for this.
+     *
+     * @param 'marked_approved'|'withdrawn' $type
+     */
+    public function staffDecision(newFeedback $round, string $type, User $by, ?string $note): void
+    {
+        $round->loadMissing('category');
+        $preview = newPreview::find($round->category->preview_id);
+        if (! $preview) {
+            return;
+        }
+
+        $where = "{$round->name} of {$round->category->name}";
+        [$notifType, $title, $line] = $type === 'marked_approved'
+            ? ['round_approved', 'Marked approved', "{$by->name} marked {$where} approved"]
+            : ['round_withdrawn', 'Approval withdrawn', "{$by->name} withdrew the approval of {$where}"];
+
+        NotificationService::notifyPreviewUsers(
+            $preview->id,
+            $notifType,
+            $title,
+            $line.($note ? ': “'.Str::limit($note, 120).'”' : ''),
+            $this->updateLink($preview, $round),
+            ['feedback_id' => $round->id, 'preview_name' => $preview->name, 'note' => $note, 'by_staff' => true],
+            $by->id,
+        );
+    }
+
     /** Where the team answers: the Update page, on that round, with the creative selected. */
     public function updateLink(newPreview $preview, newFeedback $round, ?Comment $comment = null): string
     {

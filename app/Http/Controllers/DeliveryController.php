@@ -147,7 +147,12 @@ class DeliveryController extends Controller
             'note.required' => 'Say how the client approved, e.g. "Approved by email, 2 Dec".',
         ]);
 
-        return $this->apply(fn () => $this->lifecycle->markApproved($round, (int) Auth::id(), $data['note']), $round);
+        $response = $this->apply(fn () => $this->lifecycle->markApproved($round, (int) Auth::id(), $data['note']), $round);
+        if ($response->isSuccessful()) {
+            app(\App\Services\ReviewNotifier::class)->staffDecision($round, 'marked_approved', Auth::user(), $data['note']);
+        }
+
+        return $response;
     }
 
     public function withdrawApproval(Request $request, int $id)
@@ -156,7 +161,12 @@ class DeliveryController extends Controller
         $this->authorizeFeedback($round);
         $data = $request->validate(['note' => 'nullable|string|max:1000']);
 
-        return $this->apply(fn () => $this->lifecycle->withdrawApproval($round, (int) Auth::id(), $data['note'] ?? null), $round);
+        $response = $this->apply(fn () => $this->lifecycle->withdrawApproval($round, (int) Auth::id(), $data['note'] ?? null), $round);
+        if ($response->isSuccessful()) {
+            app(\App\Services\ReviewNotifier::class)->staffDecision($round, 'withdrawn', Auth::user(), $data['note'] ?? null);
+        }
+
+        return $response;
     }
 
     public function withdrawDelivery(Request $request, int $id)

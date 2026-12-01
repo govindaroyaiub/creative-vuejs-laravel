@@ -100,3 +100,21 @@ it('tells the team right away when the client approves', function () {
         ->toBe('Sarah (talpa.nl) approved Round 1 of Banners: “Go”');
     Mail::assertQueued(RoundDecisionMail::class, fn ($m) => $m->hasTo($t['preview']->uploader->email) && $m->title === 'Round approved');
 });
+
+it('tells the rest of the team when a teammate marks a round approved or withdraws it', function () {
+    $t = reviewTree();
+    $t['round']->update(['is_approved' => false]);
+    $anna = staffUser();
+    $bob = staffUser();
+
+    $this->actingAs($anna)->postJson(route('previews.round.mark-approved', $t['round']->id), ['note' => 'Approved by email'])->assertOk();
+    $this->actingAs($anna)->postJson(route('previews.round.withdraw-approval', $t['round']->id), ['note' => 'Client called back'])->assertOk();
+
+    $bell = Notification::where('user_id', $bob->id)->orderBy('id')->pluck('message')->all();
+    expect($bell)->toBe([
+        "{$anna->name} marked Round 1 of Banners approved: “Approved by email”",
+        "{$anna->name} withdrew the approval of Round 1 of Banners: “Client called back”",
+    ])
+        ->and(Notification::where('user_id', $anna->id)->count())->toBe(0); // not for your own click
+    Mail::assertNothingQueued();
+});

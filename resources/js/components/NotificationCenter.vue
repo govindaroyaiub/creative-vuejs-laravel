@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useNotifications } from '@/composables/useNotifications';
+import { useNotificationSound } from '@/composables/useNotificationSound';
 import { usePage } from '@inertiajs/vue3';
 import type { SharedData } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -9,7 +10,7 @@ import {
     DropdownMenuContent,
     DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
-import { Bell, Trash2, Loader2, Inbox, Sparkles, Folder, MessageSquare, Package, Image, CheckCircle, XCircle, ListChecks, UserMinus, LayoutGrid } from 'lucide-vue-next';
+import { Bell, Volume2, VolumeX, Trash2, Loader2, Inbox, Sparkles, Folder, MessageSquare, Package, Image, CheckCircle, XCircle, ListChecks, UserMinus, LayoutGrid } from 'lucide-vue-next';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
 const props = defineProps<{
@@ -37,6 +38,7 @@ const {
 } = useNotifications();
 
 const isOpen = ref(false);
+const sound = useNotificationSound();
 const showFilter = ref<'all' | 'unread' | 'read'>('all');
 
 // Check if user has notification permission
@@ -65,6 +67,7 @@ onMounted(() => {
                 addNotification(data);
                 // Increment unread count
                 unreadCount.value++;
+                sound.play();
             });
     }
 });
@@ -203,6 +206,15 @@ const filteredNotifications = computed(() => {
                     <Bell class="h-4 w-4 text-[#666666] dark:text-[#999999]" />
                     <h3 class="text-xs font-mono uppercase tracking-wider text-black dark:text-white">Preview Activity
                     </h3>
+                    <button type="button"
+                        class="ml-1 grid h-6 w-6 place-items-center rounded-full text-[#666666] hover:text-black dark:text-[#999999] dark:hover:text-white"
+                        :title="sound.enabled.value ? 'Sound on: click to mute' : 'Sound off: click to turn on'"
+                        :aria-label="sound.enabled.value ? 'Mute notification sound' : 'Turn on notification sound'"
+                        :aria-pressed="sound.enabled.value"
+                        @click.stop="sound.toggle()">
+                        <Volume2 v-if="sound.enabled.value" class="h-3.5 w-3.5" />
+                        <VolumeX v-else class="h-3.5 w-3.5" />
+                    </button>
                 </div>
                 <div class="flex items-center gap-1">
                     <Button variant="ghost" size="sm" :class="[
