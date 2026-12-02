@@ -35,6 +35,7 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
+            'signed_up_at' => 'datetime',
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'permissions' => 'array', // ✅ important!

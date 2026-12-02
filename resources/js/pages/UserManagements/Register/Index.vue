@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import AuthBase from '@/layouts/AuthLayout.vue';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { LoaderCircle } from 'lucide-vue-next';
-import { ref, onMounted } from 'vue';
+import { ref } from 'vue';
 
 // Load designations
 const page = usePage();
@@ -15,28 +15,14 @@ const designations = ref(page.props.designations ?? []);
 
 // Reactive form
 const form = useForm({
-    user_id: null,   // ✅ initialize user_id inside the form
     designation: '',
     password: '',
     password_confirmation: '',
 });
 
-// On page load, get user_id from URL
-onMounted(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const id = urlParams.get('user');
-    if (id) {
-        form.user_id = parseInt(id);
-    }
-});
-
-// Submit registration form
+// Submit registration form. Which user this is comes from the signed invite
+// link the server already checked (kept in the session), not from the form.
 const submit = () => {
-    if (!form.user_id) {
-        alert('Invalid registration link.');
-        return;
-    }
-
     form.post(route('welcome-to-planetnine-register-post'), {
         preserveScroll: true,
         onFinish: () => form.reset('password', 'password_confirmation'),  // reset password fields only

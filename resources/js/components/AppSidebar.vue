@@ -39,7 +39,12 @@ const visibleFooterItems = computed(() =>
 function hasPermission(item: { href: string }) {
     if (!user.value?.permissions) return false;
     if (user.value.permissions.includes('*')) return true;
-    return user.value.permissions.some((permission: string) => item.href.startsWith(permission));
+    // Same rule as the server (CheckUserPermission): exact, or a whole-segment
+    // prefix. "/" is the dashboard only; as a prefix it would match every item.
+    return user.value.permissions.some((permission: string) => {
+        if (permission === '/' || permission === '') return item.href === '/' || item.href === '/dashboard';
+        return item.href === permission || item.href.startsWith(permission.replace(/\/$/, '') + '/');
+    });
 }
 
 /**

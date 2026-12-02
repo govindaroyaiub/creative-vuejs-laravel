@@ -42,6 +42,8 @@ class CheckUserPermission
             if (!$hasDashboardPermission) {
                 abort(403, 'You do not have permission to access the dashboard.');
             }
+
+            return $next($request);
         }
 
         // ✅ 4. Always allow if in alwaysAllow or cache management routes
@@ -63,6 +65,11 @@ class CheckUserPermission
         // they share the same string prefix. Anchoring the prefix to a
         // `/` boundary closes that.
         foreach ($user->permissions as $permission) {
+            // "/" means the dashboard only (handled above). As a prefix it
+            // would match every route ("/" + anything) and grant everything.
+            if ($permission === '/' || $permission === '') {
+                continue;
+            }
             if ($currentRoute === $permission) {
                 return $next($request);
             }

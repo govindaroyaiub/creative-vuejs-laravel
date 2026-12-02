@@ -146,7 +146,24 @@ const saveUser = async () => {
         newUserClientId.value = null;
         newUserPermissions.value = [];
 
-        Swal.fire('Success!', 'User created successfully.', 'success');
+        // The invite link (signed, 7 days): emailed if asked, and copyable here either way.
+        const link: string | undefined = response.data?.inviteLink;
+        if (link) {
+            const r = await Swal.fire({
+                icon: 'success',
+                title: 'User created',
+                html: `${response.data?.emailed ? 'An invite email was sent.' : 'No email was sent.'} Share this link so they can set their password (works for 7 days, once):`,
+                input: 'text',
+                inputValue: link,
+                inputAttributes: { readonly: 'true' },
+                showCancelButton: true,
+                confirmButtonText: 'Copy link',
+                cancelButtonText: 'Close',
+            });
+            if (r.isConfirmed) navigator.clipboard?.writeText(link).catch(() => {});
+        } else {
+            Swal.fire('Success!', 'User created successfully.', 'success');
+        }
     } catch {
         Swal.fire('Error!', 'Failed to create user.', 'error');
     } finally {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import InputError from '@/components/InputError.vue';
-// import TextLink from '@/components/TextLink.vue';
+import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -12,6 +12,7 @@ import { LoaderCircle } from 'lucide-vue-next';
 defineProps<{
     status?: string;
     canResetPassword: boolean;
+    canRegister?: boolean;
 }>();
 
 const form = useForm({
@@ -64,10 +65,11 @@ const submit = () => {
                 </Button>
             </div>
 
-            <!-- <div class="text-center text-sm text-muted-foreground">
+            <!-- Only while a super_admin has opened registration -->
+            <div v-if="canRegister" class="text-center text-sm text-muted-foreground">
                 Don't have an account?
                 <TextLink :href="route('register')" :tabindex="5">Sign up</TextLink>
-            </div> -->
+            </div>
         </form>
     </AuthBase>
 </template>

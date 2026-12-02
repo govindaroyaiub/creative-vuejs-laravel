@@ -154,15 +154,19 @@ class UserManagementController extends Controller
             'permissions' => $permissions,
         ]);
 
-        // if ($data['send_mail']) {
-        //     Mail::send('emails.welcome', ['user' => $user], function ($message) use ($user) {
-        //         $message->to($user->email, $user->name)
-        //             ->subject('Welcome to Planet Nine!');
-        //     });
-        // }
+        // Invite link: signed and valid for 7 days, so it cannot be guessed
+        // or reused once the password is set (the permission is consumed).
+        $inviteLink = \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'welcome-to-planetnine-register', now()->addDays(7), ['user' => $user->id]
+        );
+        if ($data['send_mail'] ?? false) {
+            \Illuminate\Support\Facades\Mail::to($user->email)->queue(new \App\Mail\WelcomeInviteMail($user->name, $request->user()?->name, $inviteLink));
+        }
 
         return response()->json([
             'success' => true,
+            'inviteLink' => $inviteLink,
+            'emailed' => (bool) ($data['send_mail'] ?? false),
             'newUser' => [
                 'id' => $user->id,
                 'name' => $user->name,
@@ -264,11 +268,11 @@ class UserManagementController extends Controller
 
     public function register(Request $request)
     {
-        $userId = $request->query('user');
+        // Signed, expiring link (made in userCreate): a guessed or edited
+        // ?user= id has no valid signature, and an old one has expired.
+        abort_unless($request->hasValidSignature(), 403, 'This invite link has expired or is not valid. Ask for a new one.');
 
-        if (!$userId) {
-            abort(403, 'Invalid registration link.');
-        }
+        $userId = $request->query('user');
 
         $user = User::find($userId);
 
@@ -280,7 +284,9 @@ class UserManagementController extends Controller
             abort(403, 'Unauthorized access.');
         }
 
-        // ✅ Now everything is safe
+        // The form posts back without an id: the user comes from here.
+        $request->session()->put('welcome_user_id', $user->id);
+
         $designations = Designation::orderBy('name')->get();
 
         return Inertia::render('UserManagements/Register/Index', [
@@ -291,12 +297,14 @@ class UserManagementController extends Controller
     public function registerPost(Request $request)
     {
         $data = $request->validate([
-            'user_id' => 'required|exists:users,id',
             'designation' => 'required|exists:designations,id',
             'password' => ['required', 'confirmed', Password::defaults()],
         ]);
 
-        $user = User::findOrFail($data['user_id']);
+        // Only the user whose signed invite link was opened in this browser.
+        $userId = $request->session()->pull('welcome_user_id');
+        abort_unless($userId, 403, 'Open your invite link again to finish signing up.');
+        $user = User::findOrFail($userId);
 
         // Re-check the same permission gate the GET form enforces. The
         // permission is granted by createUser() and consumed below (it
@@ -383,5 +391,36 @@ class UserManagementController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('login')->with('success', 'Password changed successfully. Please login.');
+    }
+
+    /** Access Manager → Registration: the self sign-up switch and recent sign-ups. */
+    public function registrationIndex(Request $request)
+    {
+        abort_unless($request->user()?->role === 'super_admin', 403, 'Only a super admin can manage registration.');
+
+        return Inertia::render('UserManagements/Registration/Index', [
+            'open' => \App\Models\AppSetting::registrationOpen(),
+            'signUps' => User::whereNotNull('signed_up_at')->latest('signed_up_at')->limit(25)
+                ->get(['id', 'name', 'email', 'signed_up_at', 'email_verified_at'])
+                ->map(fn ($u) => [
+                    'id' => $u->id,
+                    'name' => $u->name,
+                    'email' => $u->email,
+                    'signed_up_at' => $u->signed_up_at?->toIso8601String(),
+                    'verified' => (bool) $u->email_verified_at,
+                ]),
+        ]);
+    }
+
+    public function registrationUpdate(Request $request)
+    {
+        abort_unless($request->user()?->role === 'super_admin', 403, 'Only a super admin can manage registration.');
+        $data = $request->validate(['open' => 'required|boolean']);
+
+        \App\Models\AppSetting::put(\App\Models\AppSetting::REGISTRATION_OPEN, (bool) $data['open'], $request->user()->id);
+        activity()->causedBy($request->user())->withProperties(['open' => (bool) $data['open']])
+            ->log($data['open'] ? 'Opened self sign-up' : 'Closed self sign-up');
+
+        return back()->with('success', $data['open'] ? 'Sign-up is open.' : 'Sign-up is closed.');
     }
 }

@@ -20,6 +20,8 @@ class AuthenticatedSessionController extends Controller
     {
         return Inertia::render('auth/Login', [
             'canResetPassword' => Route::has('password.request'),
+            // super_admin's switch in the Access Manager
+            'canRegister' => \App\Models\AppSetting::registrationOpen(),
             'status' => $request->session()->get('status'),
         ]);
     }

@@ -31,11 +31,13 @@ use App\Http\Controllers\TemplateController;
 use App\Http\Controllers\CacheManagementController;
 use App\Http\Controllers\PreviewTourGuideController;
 
-Route::get('/', function () {
+// Home: the dashboard when logged in, otherwise the same login page as
+// /login (same controller, so the same Sign up / reset links and messages).
+Route::get('/', function (\Illuminate\Http\Request $request) {
     if (Auth::check()) {
         return redirect()->route('dashboard');
     }
-    return Inertia::render('auth/Login');
+    return app(\App\Http\Controllers\Auth\AuthenticatedSessionController::class)->create($request);
 })->name('home');
 
 Route::middleware(['auth', 'verified', CheckUserPermission::class])->group(function () {
@@ -166,6 +168,9 @@ Route::middleware(['auth', 'verified', CheckUserPermission::class])->group(funct
     Route::post('/user-managements/users/update-password/{id}', [UserManagementController::class, 'userPasswordUpdate'])->name('user-managements-users-update-password');
 
     Route::get('/user-managements/routes', [UserManagementController::class, 'routesIndex'])->name('user-managements-routes');
+    // Self sign-up on/off (super_admin only, checked in the controller)
+    Route::get('/user-managements/registration', [UserManagementController::class, 'registrationIndex'])->name('user-managements-registration');
+    Route::put('/user-managements/registration', [UserManagementController::class, 'registrationUpdate'])->name('user-managements-registration-update');
     Route::post('/user-managements/routes-create-post', [UserManagementController::class, 'routesStore'])->name('user-managements-routes-create-post');
     Route::put('/user-managements/routes-edit/{id}', [UserManagementController::class, 'routesUpdate'])->name('user-managements-routes-update');
     Route::delete('/user-managements/routes-delete/{id}', [UserManagementController::class, 'routesDestroy'])->name('user-managements-routes-delete');

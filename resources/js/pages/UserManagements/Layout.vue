@@ -3,8 +3,9 @@ import Heading from '@/components/Heading.vue';
 import { Separator } from '@/components/ui/separator';
 import { type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 
-const sidebarNavItems: NavItem[] = [
+const allNavItems: (NavItem & { superAdmin?: boolean })[] = [
     {
         title: 'Designations',
         href: '/user-managements/designations',
@@ -20,10 +21,17 @@ const sidebarNavItems: NavItem[] = [
     {
         title: 'Tour Guide',
         href: '/preview-tour-guide',
-    }
+    },
+    // Self sign-up switch: super_admin only
+    {
+        title: 'Registration',
+        href: '/user-managements/registration',
+        superAdmin: true,
+    },
 ];
 
 const page = usePage();
+const sidebarNavItems = computed(() => allNavItems.filter((i) => !i.superAdmin || (page.props as any).auth?.user?.role === 'super_admin'));
 
 const currentPath = page.props.ziggy?.location ? new URL(page.props.ziggy.location).pathname : '';
 </script>
