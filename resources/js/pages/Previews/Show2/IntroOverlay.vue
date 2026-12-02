@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import {
-  X, ArrowRight, ArrowLeft, Sparkles, Sparkle,
-  FolderKanban, History, Layers, MessageSquare, Package, Palette,
-  Image as ImageIcon,
+  X, ArrowRight, ArrowLeft, Sparkles, Sparkle, FolderKanban, MessageSquare,
 } from 'lucide-vue-next'
 
 const props = defineProps<{
@@ -18,137 +16,128 @@ const emit = defineEmits<{
   (e: 'update:open', v: boolean): void
 }>()
 
+type Spot = { selector: string; text: string }
 type TourStep = {
   mode: 'centered' | 'spotlight'
-  target?: string
+  /** Spotlight steps light up one or more areas at once, numbered. */
+  spots?: Spot[]
+  /** 'top' scrolls the page to the top first; a selector scrolls that into view. */
+  focus?: string
   icon: any
   eyebrow: string
   title: string
   body: string
 }
 
-// Full step list. Spotlight steps without a matching DOM target are filtered
-// out at open time, so e.g. the file-transfer step is skipped when there's
-// nothing to deliver.
+/**
+ * Four steps on purpose: more and people stop reading. The two spotlight
+ * steps light up three things each, numbered, explained in one card. A spot
+ * whose element is not on the page is dropped (and a step with none left),
+ * so e.g. the plain Show2 page, which has no comment buttons, gets a shorter
+ * tour.
+ */
 const ALL_STEPS: TourStep[] = [
   {
     mode: 'centered',
     icon: Sparkle,
     eyebrow: 'Welcome',
     title: '',
-    body: 'A quick walk-through, ~30 seconds. Skip anytime.',
+    body: 'A 30-second tour of how to give feedback. Skip anytime.',
   },
   {
     mode: 'spotlight',
-    target: '[data-tour="projects"]',
+    focus: 'top',
     icon: FolderKanban,
-    eyebrow: 'Creatives',
-    title: 'Every creative, in one list.',
-    body: 'The sidebar lists every creative — banners, videos, socials, GIFs. Pick one to load its assets.',
+    eyebrow: 'Find your way',
+    title: 'Everything is in three places.',
+    body: '',
+    spots: [
+      { selector: '[data-tour="projects"]', text: 'Projects: each part of the campaign, like banners or video.' },
+      { selector: '[data-tour="rounds"]', text: 'Rounds: switch to an earlier round anytime.' },
+      { selector: '[data-tour="assets"]', text: 'The creatives, shown as they will run.' },
+    ],
   },
   {
     mode: 'spotlight',
-    target: '[data-tour="rounds"]',
-    icon: History,
-    eyebrow: 'Revision rounds',
-    title: 'Compare rounds at a glance.',
-    body: 'Each tab is a round of feedback. Use them to see how the work has evolved.',
-  },
-  {
-    mode: 'spotlight',
-    target: '[data-tour="version-set"]',
-    icon: Layers,
-    eyebrow: 'Versions & sets',
-    title: 'Versions group related sets.',
-    body: 'A version (like A or B) bundles one or more sets — each set is a self-contained run of creative.',
-  },
-  {
-    mode: 'spotlight',
-    target: '[data-tour="assets"]',
-    icon: ImageIcon,
-    eyebrow: 'Assets',
-    title: 'The actual creative.',
-    body: 'Banners, videos, GIFs, and social cuts preview here at their native size.',
-  },
-  {
-    mode: 'spotlight',
-    target: '[data-tour="notes"]',
+    focus: '[data-tour="comment"]',
     icon: MessageSquare,
-    eyebrow: 'Revision notes',
-    title: 'Read the brief.',
-    body: 'Open Notes to see what the team is asking feedback on, and what changed in this round.',
-  },
-  {
-    mode: 'spotlight',
-    target: '[data-tour="theme"]',
-    icon: Palette,
-    eyebrow: 'Make it yours',
-    title: 'Theme & dark mode.',
-    body: 'Pick a palette or flip dark mode from the top bar. Changes only affect this preview.',
-  },
-  {
-    mode: 'spotlight',
-    target: '[data-tour="file-transfer"]',
-    icon: Package,
-    eyebrow: 'Deliverables',
-    title: 'Grab approved files here.',
-    body: 'When a round is approved, deliverables land in this dock — pinned to the bottom-right.',
+    eyebrow: 'Give feedback',
+    title: 'Comment, look closer, approve.',
+    body: '',
+    spots: [
+      { selector: '[data-tour="comment"]', text: 'Comment on any creative. Replies stay together.' },
+      { selector: '[data-tour="review-mode"]', text: 'Open it big and compare it with earlier rounds.' },
+      { selector: '[data-tour="approve-round"]', text: 'Happy with everything? Approve the whole round.' },
+    ],
   },
   {
     mode: 'centered',
     icon: Sparkles,
     eyebrow: 'Ready',
-    title: 'You are all set.',
-    body: 'Take your time. We will be here whenever you have feedback.',
+    title: "You're all set.",
+    body: 'When the final files are ready, they appear at the bottom right.',
   },
 ]
 
+/** The first match that is actually on screen (hidden copies are skipped). */
+const visibleEl = (selector: string): HTMLElement | null => {
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
+    if (el.getClientRects().length && el.offsetWidth > 0 && el.offsetHeight > 0) return el
+  }
+  return null
+}
+
 const visibleSteps = ref<TourStep[]>([])
 const stepIdx = ref(0)
-const targetRect = ref<DOMRect | null>(null)
+/** The lit-up areas of the current step, in viewport coordinates. */
+const holes = ref<{ x: number; y: number; w: number; h: number; n: number }[]>([])
 const vw = ref(0)
 const vh = ref(0)
 
 const currentStep = computed(() => visibleSteps.value[stepIdx.value] ?? null)
 const totalSteps = computed(() => visibleSteps.value.length)
 const isCentered = computed(() => currentStep.value?.mode === 'centered')
+/** The spots of this step that are on the page, renumbered 1, 2, 3. */
+const currentSpots = computed(() => (currentStep.value?.spots ?? []).filter((sp) => visibleEl(sp.selector)))
 
 const buildSteps = () => {
-  visibleSteps.value = ALL_STEPS.filter((s) => {
-    if (s.mode === 'centered' || !s.target) return true
-    return !!document.querySelector(s.target)
-  })
+  visibleSteps.value = ALL_STEPS.filter((s) => s.mode === 'centered' || (s.spots ?? []).some((sp) => visibleEl(sp.selector)))
 }
 
-const PAD = 12
+const PAD = 8
 
 const measure = () => {
   if (typeof window === 'undefined') return
   vw.value = window.innerWidth
   vh.value = window.innerHeight
-
   const s = currentStep.value
-  if (!s || s.mode !== 'spotlight' || !s.target) {
-    targetRect.value = null
-    return
-  }
-  const el = document.querySelector(s.target) as HTMLElement | null
-  if (!el) {
-    targetRect.value = null
+  if (!s || s.mode !== 'spotlight') {
+    holes.value = []
     return
   }
 
-  // Only scroll into view when the element is meaningfully out of view —
-  // avoids twitchy re-scrolls when the rect is already fine.
-  let rect = el.getBoundingClientRect()
-  const fullyOff =
-    rect.bottom < 0 || rect.top > vh.value ||
-    rect.right < 0 || rect.left > vw.value
-  if (fullyOff) {
-    el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'auto' })
-    rect = el.getBoundingClientRect()
+  // Bring the step's area on screen first, only when it is not already.
+  if (s.focus === 'top') {
+    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'auto' })
+  } else if (s.focus) {
+    const f = visibleEl(s.focus)
+    const r = f?.getBoundingClientRect()
+    if (f && r && (r.top < 80 || r.bottom > vh.value - 40)) f.scrollIntoView({ block: 'center', behavior: 'auto' })
   }
-  targetRect.value = rect
+
+  holes.value = currentSpots.value
+    .map((sp, i) => {
+      const el = visibleEl(sp.selector)
+      if (!el) return null
+      const r = el.getBoundingClientRect()
+      // Clip to the screen: a tall area (the creatives) is lit only where visible.
+      const x = Math.max(4, r.left - PAD)
+      const y = Math.max(4, r.top - PAD)
+      const right = Math.min(vw.value - 4, r.right + PAD)
+      const bottom = Math.min(vh.value - 4, r.bottom + PAD)
+      return right > x && bottom > y ? { x, y, w: right - x, h: bottom - y, n: i + 1 } : null
+    })
+    .filter((h): h is { x: number; y: number; w: number; h: number; n: number } => !!h)
 }
 
 watch(() => props.open, (v) => {
@@ -195,157 +184,32 @@ onUnmounted(() => {
   document.removeEventListener('scroll', onResize, true)
 })
 
-// ---- Spotlight geometry ------------------------------------------------
-const spotlight = computed(() => {
-  const r = targetRect.value
-  if (!r) return null
-  return {
-    x: r.left - PAD,
-    y: r.top - PAD,
-    w: r.width + PAD * 2,
-    h: r.height + PAD * 2,
-    cx: r.left + r.width / 2,
+// ---- Card placement ----------------------------------------------------
+const CARD_W = 380
+const CARD_EST_H = 240
+const GAP = 16
+
+/**
+ * Beside the lit-up areas when there is room (right, left, below, above
+ * their combined box); otherwise floating at the bottom centre.
+ */
+const cardStyle = computed(() => {
+  const hs = holes.value
+  if (!hs.length || !vw.value) return null
+  const w = Math.min(CARD_W, vw.value - 32)
+  const box = {
+    x: Math.min(...hs.map((h) => h.x)),
+    y: Math.min(...hs.map((h) => h.y)),
+    r: Math.max(...hs.map((h) => h.x + h.w)),
+    b: Math.max(...hs.map((h) => h.y + h.h)),
   }
-})
-
-// 4 mask pieces, each fully positioned with top/left/width/height so CSS
-// can transition between cutouts smoothly.
-const maskTop = computed(() => {
-  const sp = spotlight.value; if (!sp) return null
-  return {
-    position: 'fixed' as const,
-    left: '0px',
-    top: '0px',
-    width: '100%',
-    height: `${Math.max(0, sp.y)}px`,
-  }
-})
-const maskBottom = computed(() => {
-  const sp = spotlight.value; if (!sp) return null
-  return {
-    position: 'fixed' as const,
-    left: '0px',
-    top: `${sp.y + sp.h}px`,
-    width: '100%',
-    height: `${Math.max(0, vh.value - (sp.y + sp.h))}px`,
-  }
-})
-const maskLeft = computed(() => {
-  const sp = spotlight.value; if (!sp) return null
-  return {
-    position: 'fixed' as const,
-    left: '0px',
-    top: `${sp.y}px`,
-    width: `${Math.max(0, sp.x)}px`,
-    height: `${sp.h}px`,
-  }
-})
-const maskRight = computed(() => {
-  const sp = spotlight.value; if (!sp) return null
-  return {
-    position: 'fixed' as const,
-    left: `${sp.x + sp.w}px`,
-    top: `${sp.y}px`,
-    width: `${Math.max(0, vw.value - (sp.x + sp.w))}px`,
-    height: `${sp.h}px`,
-  }
-})
-
-const ring = computed(() => {
-  const sp = spotlight.value; if (!sp) return null
-  return {
-    position: 'fixed' as const,
-    left: `${sp.x}px`,
-    top: `${sp.y}px`,
-    width: `${sp.w}px`,
-    height: `${sp.h}px`,
-  }
-})
-
-// ---- Tooltip placement -------------------------------------------------
-const TOOLTIP_W = 380
-const TOOLTIP_GAP = 16
-const TOOLTIP_EST_H = 220
-
-// Decide where to put the tooltip relative to the spotlight. For tall narrow
-// targets (sidebars) we prefer left/right since top/bottom won't fit.
-const tooltipPlacement = computed<'top' | 'bottom' | 'left' | 'right'>(() => {
-  const sp = spotlight.value
-  if (!sp || !vh.value || !vw.value) return 'bottom'
-
-  const bottomSpace = vh.value - (sp.y + sp.h) - TOOLTIP_GAP
-  const topSpace = sp.y - TOOLTIP_GAP
-  const rightSpace = vw.value - (sp.x + sp.w) - TOOLTIP_GAP
-  const leftSpace = sp.x - TOOLTIP_GAP
-
-  const tooltipW = Math.min(TOOLTIP_W, vw.value - 32)
-
-  // If the target spans most of the viewport vertically, prefer horizontal
-  // placement — that's the only way to keep the tooltip on-screen.
-  const isTall = sp.h > vh.value * 0.6
-  if (isTall) {
-    if (rightSpace >= tooltipW + 16) return 'right'
-    if (leftSpace >= tooltipW + 16) return 'left'
-  }
-
-  if (bottomSpace >= TOOLTIP_EST_H) return 'bottom'
-  if (topSpace >= TOOLTIP_EST_H) return 'top'
-  if (rightSpace >= tooltipW + 16) return 'right'
-  if (leftSpace >= tooltipW + 16) return 'left'
-
-  // Last resort — pick whichever vertical side has more room.
-  return bottomSpace >= topSpace ? 'bottom' : 'top'
-})
-
-const tooltipStyle = computed(() => {
-  const sp = spotlight.value
-  if (!sp || !vw.value || !vh.value) return null
-  const w = Math.min(TOOLTIP_W, vw.value - 32)
-  const placement = tooltipPlacement.value
-
-  // Horizontal placements: tooltip vertically centered on the target,
-  // clamped so it stays inside the viewport.
-  if (placement === 'left' || placement === 'right') {
-    const halfH = TOOLTIP_EST_H / 2
-    const cy = sp.y + sp.h / 2
-    const top = Math.max(16 + halfH, Math.min(cy, vh.value - 16 - halfH))
-    if (placement === 'left') {
-      return {
-        position: 'fixed' as const,
-        left: `${sp.x - TOOLTIP_GAP}px`,
-        top: `${top}px`,
-        width: `${w}px`,
-        transform: 'translate(-100%, -50%)',
-      }
-    }
-    return {
-      position: 'fixed' as const,
-      left: `${sp.x + sp.w + TOOLTIP_GAP}px`,
-      top: `${top}px`,
-      width: `${w}px`,
-      transform: 'translate(0, -50%)',
-    }
-  }
-
-  // Vertical placements: tooltip horizontally centered on the target.
-  const left = Math.max(16, Math.min(sp.cx - w / 2, vw.value - w - 16))
-  const base = {
-    position: 'fixed' as const,
-    left: `${left}px`,
-    width: `${w}px`,
-  }
-  if (placement === 'top') {
-    return {
-      ...base,
-      top: `${sp.y - TOOLTIP_GAP}px`,
-      transform: 'translateY(-100%)',
-    }
-  }
-  return {
-    ...base,
-    top: `${sp.y + sp.h + TOOLTIP_GAP}px`,
-    transform: 'translateY(0)',
-  }
+  const midY = Math.max(16, Math.min((box.y + box.b) / 2 - CARD_EST_H / 2, vh.value - CARD_EST_H - 16))
+  const midX = Math.max(16, Math.min((box.x + box.r) / 2 - w / 2, vw.value - w - 16))
+  if (vw.value - box.r - GAP >= w + 16) return { left: `${box.r + GAP}px`, top: `${midY}px`, width: `${w}px` }
+  if (box.x - GAP >= w + 16) return { left: `${box.x - GAP - w}px`, top: `${midY}px`, width: `${w}px` }
+  if (vh.value - box.b - GAP >= CARD_EST_H) return { left: `${midX}px`, top: `${box.b + GAP}px`, width: `${w}px` }
+  if (box.y - GAP >= CARD_EST_H) return { left: `${midX}px`, top: `${box.y - GAP - CARD_EST_H}px`, width: `${w}px` }
+  return { left: `${(vw.value - w) / 2}px`, bottom: '24px', width: `${w}px` }
 })
 
 // "Hello, Sarah." for someone we know (logged in, or a guest who verified
@@ -477,23 +341,31 @@ const greeting = computed(() => props.viewerName?.trim().split(/\s+/)[0] || prop
         </div>
       </template>
 
-      <!-- ====== Spotlight (per-target) ====== -->
-      <template v-else-if="spotlight && currentStep">
-        <!-- 4-piece dim/blur mask with a transparent cutout -->
-        <div class="mask-piece" :style="maskTop" @click="close" />
-        <div class="mask-piece" :style="maskBottom" @click="close" />
-        <div class="mask-piece" :style="maskLeft" @click="close" />
-        <div class="mask-piece" :style="maskRight" @click="close" />
+      <!-- ====== Spotlight: one or more numbered areas ====== -->
+      <template v-else-if="holes.length && currentStep">
+        <!-- Dimmed screen with a rounded hole per area -->
+        <svg class="fixed inset-0 h-full w-full" :width="vw" :height="vh" aria-hidden="true" @click="close">
+          <defs>
+            <mask id="tour-holes" maskUnits="userSpaceOnUse" x="0" y="0" :width="vw" :height="vh">
+              <rect x="0" y="0" :width="vw" :height="vh" fill="white" />
+              <rect v-for="h in holes" :key="h.n" :x="h.x" :y="h.y" :width="h.w" :height="h.h" rx="14" fill="black" class="hole" />
+            </mask>
+          </defs>
+          <rect x="0" y="0" :width="vw" :height="vh" fill="rgba(9, 9, 11, 0.72)" mask="url(#tour-holes)" style="cursor: pointer" />
+        </svg>
 
-        <!-- Glowing ring around the spotlight -->
-        <div class="ring-effect" :style="ring" />
+        <!-- A ring and a number on each area -->
+        <template v-for="h in holes" :key="`ring-${h.n}`">
+          <div class="ring-effect" :style="{ position: 'fixed', left: `${h.x}px`, top: `${h.y}px`, width: `${h.w}px`, height: `${h.h}px` }" />
+          <span
+            v-if="holes.length > 1"
+            class="spot-badge"
+            :style="{ left: `${Math.max(6, h.x - 10)}px`, top: `${Math.max(6, h.y - 10)}px` }"
+          >{{ h.n }}</span>
+        </template>
 
-        <!-- Tooltip -->
-        <div
-          class="tooltip-card"
-          :class="`tooltip-${tooltipPlacement}`"
-          :style="tooltipStyle"
-        >
+        <!-- One card explains them all -->
+        <div class="tooltip-card" :style="{ position: 'fixed', ...cardStyle }">
           <button
             type="button"
             class="absolute right-2.5 top-2.5 grid h-7 w-7 place-items-center rounded-full text-zinc-400 transition hover:bg-white/10 hover:text-white"
@@ -512,8 +384,14 @@ const greeting = computed(() => props.viewerName?.trim().split(/\s+/)[0] || prop
               <h3 class="mt-2.5 text-balance text-lg font-semibold tracking-tight text-white">
                 {{ currentStep.title }}
               </h3>
-              <p class="mt-1.5 text-sm leading-relaxed text-zinc-300">
-                {{ currentStep.body }}
+              <ol v-if="currentSpots.length > 1" class="mt-3 space-y-2">
+                <li v-for="(sp, i) in currentSpots" :key="sp.selector" class="flex items-start gap-2.5 text-sm leading-snug text-zinc-300">
+                  <span class="spot-badge spot-badge-inline">{{ i + 1 }}</span>
+                  <span>{{ sp.text }}</span>
+                </li>
+              </ol>
+              <p v-else class="mt-1.5 text-sm leading-relaxed text-zinc-300">
+                {{ currentSpots[0]?.text || currentStep.body }}
               </p>
             </div>
           </Transition>
@@ -525,11 +403,7 @@ const greeting = computed(() => props.viewerName?.trim().split(/\s+/)[0] || prop
                 :key="i"
                 class="block h-1 rounded-full transition-all duration-300"
                 :class="i - 1 === stepIdx ? 'w-5' : 'w-1'"
-                :style="{
-                  background: i - 1 === stepIdx
-                    ? 'var(--p2-accent)'
-                    : 'rgb(82 82 91 / 0.5)',
-                }"
+                :style="{ background: i - 1 === stepIdx ? 'var(--p2-accent)' : 'rgb(82 82 91 / 0.5)' }"
               />
             </div>
             <div class="flex items-center gap-1.5">
@@ -543,11 +417,8 @@ const greeting = computed(() => props.viewerName?.trim().split(/\s+/)[0] || prop
               </button>
               <button
                 type="button"
-                class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-95"
-                :style="{
-                  background:
-                    'var(--p2-accent)',
-                }"
+                class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition hover:opacity-95"
+                :style="{ background: 'var(--p2-accent)', color: 'var(--p2-on-accent, #fff)' }"
                 @click="next"
               >
                 {{ stepIdx === totalSteps - 1 ? 'Done' : 'Next' }}
@@ -589,19 +460,35 @@ const greeting = computed(() => props.viewerName?.trim().split(/\s+/)[0] || prop
   opacity: 0;
 }
 
-/* Mask pieces — animate top/left/width/height so the cutout slides between
-   targets. */
-.mask-piece {
-  background: rgba(9, 9, 11, 0.72);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  transition:
-    top 0.36s cubic-bezier(0.32, 0.72, 0, 1),
-    left 0.36s cubic-bezier(0.32, 0.72, 0, 1),
-    width 0.36s cubic-bezier(0.32, 0.72, 0, 1),
-    height 0.36s cubic-bezier(0.32, 0.72, 0, 1);
-  pointer-events: auto;
-  cursor: pointer;
+/* The holes in the dim layer slide between steps. */
+.hole {
+  transition: x 0.36s cubic-bezier(0.32, 0.72, 0, 1), y 0.36s cubic-bezier(0.32, 0.72, 0, 1),
+    width 0.36s cubic-bezier(0.32, 0.72, 0, 1), height 0.36s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Number on each lit-up area, and the same number in the card's list. */
+.spot-badge {
+  position: fixed;
+  z-index: 2;
+  display: grid;
+  height: 22px;
+  width: 22px;
+  place-items: center;
+  border-radius: 9999px;
+  background: var(--p2-accent);
+  color: var(--p2-on-accent, #fff);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 0 0 3px rgba(9, 9, 11, 0.85);
+  pointer-events: none;
+}
+.spot-badge-inline {
+  position: static;
+  flex-shrink: 0;
+  height: 20px;
+  width: 20px;
+  font-size: 11px;
+  box-shadow: none;
 }
 
 /* Spotlight outline */
@@ -683,6 +570,6 @@ const greeting = computed(() => props.viewerName?.trim().split(/\s+/)[0] || prop
 @media (prefers-reduced-motion: reduce) {
   .orb { animation: none; }
   .ring-effect { animation: none; }
-  .mask-piece, .ring-effect, .tooltip-card { transition: none; }
+  .hole, .ring-effect, .tooltip-card { transition: none; }
 }
 </style>

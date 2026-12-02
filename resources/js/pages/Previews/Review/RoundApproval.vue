@@ -115,6 +115,7 @@ watch(form, (f, prev) => {
   <Teleport defer to=".show2-root" :disabled="!!docked">
     <div
       v-if="summary.roundId && visible"
+      data-tour="approve-round"
       :class="docked ? 'shrink-0 border-t' : 'fixed bottom-4 left-4 z-50 w-[min(18rem,calc(100vw-2rem))]'"
       :style="docked ? { borderColor: 'var(--p2-hairline)' } : undefined"
     >

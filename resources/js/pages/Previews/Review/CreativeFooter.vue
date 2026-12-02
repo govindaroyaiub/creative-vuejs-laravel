@@ -46,6 +46,7 @@ const toggleComments = () => {
         class="cf-btn inline-flex h-7 items-center gap-1.5 rounded-full px-2.5"
         :class="[counts.open ? 'cf-open' : '', inlineOpen ? 'cf-on' : '']"
         :aria-expanded="inlineOpen"
+        data-tour="comment"
         :aria-label="counts.total ? `${counts.total} comments, ${counts.open} open` : 'Add a comment'"
         @click="toggleComments"
       >
@@ -59,6 +60,7 @@ const toggleComments = () => {
         type="button"
         class="cf-btn ml-auto inline-flex h-7 items-center gap-1.5 rounded-full px-2.5"
         title="Open in review mode: big view, compare rounds, history"
+        data-tour="review-mode"
         @click="open"
       >
         <Maximize2 class="h-3.5 w-3.5" /> Review
