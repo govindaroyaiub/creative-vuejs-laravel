@@ -232,6 +232,42 @@ class ReviewNotifier
             $root->body,
             $reply->body,
             $link,
+            self::thread($root, $reply),
         ));
+    }
+
+    /**
+     * The conversation for the reply email: the client's comment and the
+     * replies up to this one (the last few only), oldest first. "mine" marks
+     * messages written by the person the email goes to.
+     */
+    private static function thread(Comment $root, Comment $upTo, int $max = 8): array
+    {
+        $replies = $root->replies()->with(['user', 'guest'])
+            ->where('id', '<=', $upTo->id)
+            ->orderBy('id')
+            ->get();
+
+        $mine = fn (Comment $c) => $root->guest_id ? $c->guest_id === $root->guest_id : ($c->user_id && $c->user_id === $root->user_id);
+
+        return collect([$root])->concat($replies)
+            ->slice(-$max)
+            ->map(fn (Comment $c) => [
+                'author' => $c->authorName(),
+                'initials' => self::initials($c->authorName()),
+                'body' => $c->body,
+                'mine' => $mine($c),
+                'at' => $c->created_at?->format('j M, H:i'),
+            ])
+            ->values()
+            ->all();
+    }
+
+    private static function initials(string $name): string
+    {
+        $words = preg_split('/\s+/', trim(preg_replace('/\(.*?\)/', '', $name))) ?: [];
+        $letters = collect($words)->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
+
+        return $letters ?: '?';
     }
 }

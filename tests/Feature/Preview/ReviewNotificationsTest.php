@@ -103,6 +103,25 @@ it('emails the client when the team replies to their comment', function () {
     Mail::assertQueued(CommentReplyMail::class, fn ($m) => $m->hasTo('sarah@talpa.nl') && $m->reply === 'Done, logo is bigger');
 });
 
+it('sends the reply email as the whole conversation, oldest first', function () {
+    $t = reviewTree();
+    [$guest] = verifiedGuest();
+    $root = Comment::create(commentOn($t, ['body' => 'Logo bigger?']) + ['preview_id' => $t['preview']->id, 'guest_id' => $guest->id]);
+    Comment::create(commentOn($t, ['parent_id' => $root->id, 'body' => 'About 20%']) + ['preview_id' => $t['preview']->id, 'guest_id' => $guest->id]);
+
+    $this->actingAs(staffUser())
+        ->postJson("/previews/{$t['preview']->id}/comments", commentOn($t, ['parent_id' => $root->id, 'body' => 'Done']))
+        ->assertCreated();
+
+    Mail::assertQueued(CommentReplyMail::class, function ($m) {
+        $bodies = array_column($m->thread, 'body');
+        $mine = array_column($m->thread, 'mine');
+
+        return $bodies === ['Logo bigger?', 'About 20%', 'Done'] && $mine === [true, true, false]
+            && str_contains($m->render(), 'About 20%');
+    });
+});
+
 it('tells the team right away when the client approves', function () {
     $t = reviewTree();
     $staff = staffUser();
