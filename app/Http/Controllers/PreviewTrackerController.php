@@ -28,6 +28,7 @@ class PreviewTrackerController extends Controller
         if ($preview->requires_login && !Auth::check()) {
             abort(403, 'This preview requires you to be logged in.');
         }
+        abort_unless($preview->canBeViewedBy(Auth::user()), 403, "You don't have access to this preview.");
         return $preview;
     }
 

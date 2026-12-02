@@ -76,7 +76,7 @@ const filtered = computed(() => {
 <template>
   <aside
     class="hidden w-80 shrink-0 flex-col border-r lg:flex"
-    :style="{ borderColor: 'var(--p2-hairline)', background: 'var(--p2-surface)' }"
+    :style="{ borderColor: 'var(--p2-hairline)', background: 'var(--p2-chrome)' }"
   >
     <!-- Search + add -->
     <div
@@ -95,8 +95,8 @@ const filtered = computed(() => {
       </div>
       <button
         type="button"
-        class="grid h-8 w-8 place-items-center rounded-full text-white shadow-sm transition-all duration-300 ease-p2-expo hover:-translate-y-0.5"
-        :style="{ background: 'linear-gradient(135deg, var(--p2-accent) 0%, var(--p2-accent-2) 100%)' }"
+        class="grid h-8 w-8 place-items-center rounded-full text-[var(--p2-on-accent)] shadow-sm transition-all duration-300 ease-p2-expo hover:-translate-y-0.5"
+        :style="{ background: 'var(--p2-accent)' }"
         title="New project"
         aria-label="Add category"
         @click="$emit('add-category')"

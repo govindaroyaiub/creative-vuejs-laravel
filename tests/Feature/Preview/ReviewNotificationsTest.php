@@ -47,16 +47,30 @@ it('rings the team bell for a client comment, and counts up instead of piling up
     Bus::assertDispatchedTimes(SendCommentDigest::class, 2);
 });
 
-it('does not ring the bell for the team\'s own comments', function () {
+it('rings only the rest of the team for a team member\'s comment, without email', function () {
     Bus::fake([SendCommentDigest::class]);
     $t = reviewTree();
-    $staff = staffUser();
-    staffUser();
+    $anna = staffUser();
+    $bob = staffUser();
+    $client = \App\Models\User::factory()->admin()->create(['client_id' => $t['client']->id]);
 
-    $this->actingAs($staff)->postJson("/previews/{$t['preview']->id}/comments", commentOn($t))->assertCreated();
+    $this->actingAs($anna)->postJson("/previews/{$t['preview']->id}/comments", commentOn($t, ['body' => 'Fixing this now']))->assertCreated();
 
-    expect(Notification::where('type', 'comment_created')->count())->toBe(0);
+    expect(Notification::where('user_id', $bob->id)->value('message'))->toBe("{$anna->name} commented on 300x250 · Round 1: “Fixing this now”")
+        ->and(Notification::where('user_id', $anna->id)->exists())->toBeFalse()
+        ->and(Notification::where('user_id', $client->id)->exists())->toBeFalse();
     Bus::assertNotDispatched(SendCommentDigest::class);
+});
+
+it('names a client account with its company', function () {
+    Bus::fake([SendCommentDigest::class]);
+    $t = reviewTree();
+    staffUser();
+    $dirk = \App\Models\User::factory()->create(['name' => 'Mark', 'client_id' => \App\Models\Client::factory()->create(['name' => 'Dirk'])->id]);
+
+    $this->actingAs($dirk)->postJson("/previews/{$t['preview']->id}/comments", commentOn($t))
+        ->assertCreated()
+        ->assertJsonPath('author.name', 'Mark (Dirk)');
 });
 
 it('emails one digest once the client goes quiet', function () {
@@ -117,4 +131,21 @@ it('tells the rest of the team when a teammate marks a round approved or withdra
     ])
         ->and(Notification::where('user_id', $anna->id)->count())->toBe(0); // not for your own click
     Mail::assertNothingQueued();
+});
+
+it('lists comments and round decisions in the preview history', function () {
+    $t = reviewTree();
+    $staff = staffUser();
+    [$guest, $cookie] = verifiedGuest();
+    asGuest($this, $cookie)->postJson("/previews/{$t['preview']->id}/comments", commentOn($t))->assertCreated();
+    asGuest($this, $cookie)->postJson("/review/rounds/{$t['round']->id}/approve", ['note' => 'Go'])->assertOk();
+
+    $rows = collect($this->actingAs($staff)->getJson("/previews/{$t['preview']->id}/activity")->assertOk()->json('data'));
+
+    expect($rows->firstWhere('kind', 'comment'))->toMatchArray([
+        'actor' => 'Sarah (talpa.nl)', 'round' => 'Round 1', 'creative' => '300x250', 'body' => 'Logo bigger please',
+    ])
+        ->and($rows->firstWhere('kind', 'round'))->toMatchArray([
+            'event' => 'approved', 'actor' => 'Sarah (talpa.nl)', 'round' => 'Round 1', 'note' => 'Go',
+        ]);
 });

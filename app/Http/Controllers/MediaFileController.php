@@ -20,8 +20,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  * so this is the only way to them. URLs are unchanged.
  *
  *  - A creative (banner folder / backup, video, companion, social, GIF):
- *    the rule of the preview it belongs to, the same as the viewer page:
- *    a public preview for anyone, a `requires_login` one after login.
+ *    the rule of the preview it belongs to, the same as the viewer page
+ *    (newPreview::canBeViewedBy).
  *  - A transfer file: anyone with the link, like the transfer page itself
  *    (share links with expiry come later).
  *  - Anything not owned by a preview or transfer: logged-in users only.
@@ -93,7 +93,8 @@ class MediaFileController extends Controller
     {
         return match ($owner['kind']) {
             'transfer' => true,
-            'preview' => ! $owner['requires_login'] || Auth::check(),
+            'preview' => ! $owner['requires_login']
+                || (($preview = newPreview::find($owner['preview_id'], ['id', 'requires_login', 'client_id', 'team_members'])) && $preview->canBeViewedBy(Auth::user())),
             default => Auth::check(),
         };
     }
@@ -109,11 +110,12 @@ class MediaFileController extends Controller
         $parts = explode('/', $rel);
         $key = match (true) {
             $parts[0] === 'Transfer Files' => 'Transfer Files/'.($parts[1] ?? ''),
-            ($parts[1] ?? '') === 'banners' && ($parts[2] ?? '') !== 'backups' => 'uploads/banners/'.($parts[2] ?? ''),
+            // a banner's files share an owner per folder
+            ($parts[1] ?? '') === 'banners' && ($parts[2] ?? '') !== 'backups' => dirname($rel),
             default => $rel,
         };
 
-        return Cache::remember('media-owner:'.sha1($key), 300, function () use ($rel, $parts) {
+        return Cache::remember('media-owner:v3:'.sha1($key), 300, function () use ($rel, $parts) {
             if ($parts[0] === 'Transfer Files') {
                 $exists = FileTransfer::where('slug', $parts[1] ?? '')->exists()
                     || FileTransfer::where('file_path', 'like', '%'.str_replace(['%', '_'], ['\%', '\_'], $rel).'%')->exists();
@@ -124,7 +126,7 @@ class MediaFileController extends Controller
             $asset = match ($parts[1] ?? '') {
                 'banners' => ($parts[2] ?? '') === 'backups'
                     ? newBanner::where('backup_path', $rel)->first()
-                    : newBanner::where('path', 'uploads/banners/'.($parts[2] ?? '').'/')->first(),
+                    : newBanner::whereIn('path', $this->bannerFolders($parts))->first(),
                 'videos' => newVideo::where('path', $rel)->orWhere('companion_banner_path', $rel)->first(),
                 'socials' => newSocial::where('path', $rel)->first(),
                 'gifs' => newGif::where('path', $rel)->first(),
@@ -132,8 +134,23 @@ class MediaFileController extends Controller
             };
             $preview = $asset ? $this->previewOf($asset) : null;
 
-            return $preview ? ['kind' => 'preview', 'requires_login' => (bool) $preview->requires_login] : ['kind' => 'none'];
+            return $preview ? ['kind' => 'preview', 'preview_id' => $preview->id, 'requires_login' => (bool) $preview->requires_login] : ['kind' => 'none'];
         });
+    }
+
+    /**
+     * Every folder a banner file could belong to: a banner is stored as
+     * "uploads/banners/<folder>/" (or deeper, e.g. "uploads/banners/demo/x/"),
+     * and its page, scripts and images sit anywhere inside it.
+     */
+    private function bannerFolders(array $parts): array
+    {
+        $folders = [];
+        for ($i = 3; $i < count($parts); $i++) {
+            $folders[] = implode('/', array_slice($parts, 0, $i)).'/';
+        }
+
+        return $folders ?: ['-'];
     }
 
     private function previewOf($asset): ?newPreview

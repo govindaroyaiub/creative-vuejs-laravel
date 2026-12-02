@@ -44,7 +44,7 @@ const formatFileSize = (bytes: number) => {
 <template>
 
     <Head :title="`Bill #${bill.id}`" />
-    <div class="min-h-screen bg-white dark:bg-black font-mono">
+    <div class="min-h-screen bg-background dark:bg-black font-mono">
             <div class="p-4 md:p-6">
                 <div class="max-w-5xl mx-auto space-y-6">
 

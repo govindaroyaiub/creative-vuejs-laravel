@@ -114,7 +114,7 @@ const handleCancel = () => {
 <template>
 
     <Head title="File Transfers" />
-        <div class="min-h-screen bg-white dark:bg-black flex justify-center">
+        <div class="min-h-screen bg-background dark:bg-black flex justify-center">
             <div class="p-4 md:p-6 w-full max-w-6xl">
                 <div
                     class="bg-white dark:bg-[#111111] rounded-lg w-full border-2 border-[#CCCCCC] dark:border-[#222222]">

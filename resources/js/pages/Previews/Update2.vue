@@ -13,18 +13,6 @@ import { createPreviewTree, isDbId, type AssetType } from './Update2/usePreviewT
 import { loadViewerSelection, urlSelection, type ViewerSelection } from '@/lib/viewer-selection'
 import { formatBulkEditErrors, renderProblemsHtml, type SaveProblem } from '@/lib/preview-save-errors'
 
-type Palette = {
-  id: number
-  name: string
-  primary: string
-  secondary: string
-  tertiary: string
-  quaternary: string
-  quinary: string
-  senary: string
-  septenary: string
-}
-
 const props = defineProps<{
   preview: any
   preview_id: number
@@ -33,39 +21,12 @@ const props = defineProps<{
   client_name: string
   bannerSizes: any[]
   videoSizes: any[]
-  palette?: Palette | null
 }>()
 
-// Mirror the preview's color palette into the editor's --p2-accent
-// token system so the Save button, "+ New X" CTAs, selected tree
-// nodes, etc. all match the live preview's hue. Falls back to the
-// Planet Nine launch-blue gradient when no palette is set.
-const DEFAULT_PALETTE_ACCENT = '#3B82F6'
-const DEFAULT_PALETTE_ACCENT_2 = '#6366F1'
-const DEFAULT_PALETTE_ACCENT_3 = '#1D4ED8'
-
-const accent = computed(() => props.palette?.primary || DEFAULT_PALETTE_ACCENT)
-// Tertiary in this color system tends to be a deeper / accent-paired
-// hue — same role as Show2's `--p2-accent-2`. Fall back to the second
-// gradient stop if the palette doesn't supply one.
-const accent2 = computed(() => props.palette?.tertiary || DEFAULT_PALETTE_ACCENT_2)
-const accent3 = computed(() => props.palette?.senary || DEFAULT_PALETTE_ACCENT_3)
-const accentSoft  = computed(() => `${accent.value}1a`)   // ~10% alpha
-const accentMuted = computed(() => `${accent.value}38`)   // ~22% alpha
-const accentGlow  = computed(() => `${accent.value}66`)   // ~40% alpha
-const accent2Soft = computed(() => `${accent2.value}14`)  //  ~8% alpha
-const accent2Glow = computed(() => `${accent2.value}59`)  // ~35% alpha
-
-const themeStyle = computed(() => ({
-  '--p2-accent':        accent.value,
-  '--p2-accent-2':      accent2.value,
-  '--p2-accent-3':      accent3.value,
-  '--p2-accent-soft':   accentSoft.value,
-  '--p2-accent-muted':  accentMuted.value,
-  '--p2-accent-glow':   accentGlow.value,
-  '--p2-accent-2-soft': accent2Soft.value,
-  '--p2-accent-2-glow': accent2Glow.value,
-} as any))
+// The editor does not wear the client's theme: it is a work tool, styled
+// like the rest of the app (black and white). Its --p2-accent tokens are
+// fixed in the stylesheet below; only the viewer (Show2 / Review) uses the
+// preview's palette.
 
 const tree = createPreviewTree(props.preview)
 
@@ -411,7 +372,7 @@ onBeforeUnmount(() => {
        it, no header rendered, and the editor sat 64px short of the fold for
        nothing. `dvh` rather than `vh` so mobile browser chrome does not push the
        bottom of the editor out of reach. -->
-  <div class="update2-root relative flex h-dvh flex-col" :style="themeStyle">
+  <div class="update2-root relative flex h-dvh flex-col">
     <!-- Decorative ambient color wash. Light mode is asset-first
          (very subtle); dark mode opens up into a cinematic Planet
          Nine backdrop with a starfield + aurora glow — same identity
@@ -474,21 +435,28 @@ onBeforeUnmount(() => {
    reserved for the public-facing pages. */
 
 .update2-root {
-  /* --p2-accent / --p2-accent-2 / --p2-accent-soft / --p2-accent-muted /
-     --p2-accent-glow / --p2-accent-2-soft / --p2-accent-2-glow are set
-     dynamically via `:style="themeStyle"` from the loaded color palette.
-     This block only owns the surface + motion tokens, which never vary
-     per preview. */
+  /* Every token here is fixed: the editor does not take the preview's
+     theme (that is only for the viewer, Show2 / Review). */
 
   --p2-bg:            #fafafa;
   --p2-surface:       #ffffff;
+  /* The frame (top bar, tree). */
+  --p2-chrome:        #ffffff;
+  /* Fixed app accents (no client theme here). Actions: near-black; selection: soft grey. */
+  --p2-accent:        #18181b;
+  --p2-on-accent:     #ffffff;
+  --p2-accent-2:      #e4e4e7;
+  --p2-on-accent-2:   #18181b;
+  --p2-accent-soft:   rgba(24, 24, 27, 0.06);
+  --p2-accent-muted:  rgba(24, 24, 27, 0.14);
+  --p2-accent-2-soft: rgba(24, 24, 27, 0.04);
   --p2-surface-muted: rgba(255, 255, 255, 0.85);
   --p2-text:          #18181b;
   --p2-text-muted:    #71717a;
   --p2-text-subtle:   #a1a1aa;
-  --p2-border:        rgba(15, 15, 20, 0.08);
-  --p2-border-strong: rgba(15, 15, 20, 0.16);
-  --p2-hairline:      rgba(15, 15, 20, 0.06);
+  --p2-border:        rgba(15, 15, 20, 0.14);
+  --p2-border-strong: rgba(15, 15, 20, 0.24);
+  --p2-hairline:      rgba(15, 15, 20, 0.09);
 
   --p2-ease-expo:   cubic-bezier(0.16, 1, 0.3, 1);
   --p2-ease-cinema: cubic-bezier(0.22, 1, 0.36, 1);
@@ -502,6 +470,14 @@ onBeforeUnmount(() => {
 .dark .update2-root {
   --p2-bg:            #0B0B10;
   --p2-surface:       #1E1E23;
+  --p2-chrome:        #1E1E23;
+  --p2-accent:        #fafafa;
+  --p2-on-accent:     #18181b;
+  --p2-accent-2:      #3f3f46;
+  --p2-on-accent-2:   #fafafa;
+  --p2-accent-soft:   rgba(250, 250, 250, 0.07);
+  --p2-accent-muted:  rgba(250, 250, 250, 0.16);
+  --p2-accent-2-soft: rgba(250, 250, 250, 0.05);
   --p2-surface-muted: rgba(30, 30, 35, 0.45);
   --p2-text:          #F8FAFC;
   --p2-text-muted:    #94A3B8;
@@ -546,18 +522,13 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   z-index: 0;
-  background:
-    radial-gradient(55% 45% at 0% 0%, var(--p2-accent-soft) 0%, transparent 70%),
-    radial-gradient(40% 40% at 100% 0%, var(--p2-accent-2-soft) 0%, transparent 75%);
+  background: none; /* solid colours only: no tinted wash */
   opacity: 0.5;
 }
 
 /* Dark-mode ambient: full Planet Nine aurora bloom. */
 .dark .update2-ambient {
-  background:
-    radial-gradient(70% 55% at 5% 0%, var(--p2-accent-glow) 0%, transparent 65%),
-    radial-gradient(60% 55% at 100% 25%, var(--p2-accent-2-glow) 0%, transparent 70%),
-    radial-gradient(60% 60% at 100% 100%, var(--p2-accent-glow) 0%, transparent 75%);
+  background: none;
   opacity: 0.55;
 }
 

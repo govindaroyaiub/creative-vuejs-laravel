@@ -17,8 +17,8 @@ use Inertia\Inertia;
  * versions across rounds. Comments and approvals in the prototype live in the
  * browser only; this controller writes nothing.
  *
- * Public with the same rule as Show2: anyone for a public preview, logged-in
- * users for a `requires_login` one. Guests identify themselves (name + emailed
+ * Public with the same rule as Show2 (newPreview::canBeViewedBy): anyone for a
+ * public preview; for a `requires_login` one, staff, the client's users and team. Guests identify themselves (name + emailed
  * code) only when they comment or approve; see App\Services\GuestAuth.
  */
 class PreviewReviewDemoController extends Controller
@@ -34,6 +34,7 @@ class PreviewReviewDemoController extends Controller
 
             return Inertia::render('Previews/Login', ['preview_id' => $preview->id]);
         }
+        abort_unless($preview->canBeViewedBy(Auth::user()), 403, "You don't have access to this preview.");
 
         $palette = $preview->themePalette();
 

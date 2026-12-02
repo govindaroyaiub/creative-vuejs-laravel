@@ -101,12 +101,12 @@ watch(
         :class="[
           'group relative shrink-0 snap-start rounded-full border px-4 py-2 text-sm font-medium backdrop-blur-md transition-all duration-300 ease-p2-expo',
           f.id === activeFeedback?.id
-            ? 'border-transparent text-white shadow-sm'
+            ? 'border-transparent shadow-sm'
             : 'text-[var(--p2-text-muted)] hover:text-[var(--p2-text)]',
         ]"
         :style="
           f.id === activeFeedback?.id
-            ? { background: 'linear-gradient(135deg, var(--p2-accent) 0%, var(--p2-accent-2) 100%)' }
+            ? { background: 'var(--p2-accent-2)', color: 'var(--p2-on-accent-2)' }
             : { background: 'var(--p2-surface-muted)', borderColor: 'var(--p2-border)' }
         "
         @click="$emit('select', f.id)"
@@ -116,7 +116,7 @@ watch(
           <CheckCircle2
             v-if="f.is_approved === 1 || f.is_delivered === 1"
             class="h-3.5 w-3.5"
-            :class="f.id === activeFeedback?.id ? 'text-white/90' : 'text-emerald-500'"
+            :class="f.id === activeFeedback?.id ? 'opacity-90' : 'text-emerald-500'"
           />
         </span>
       </button>

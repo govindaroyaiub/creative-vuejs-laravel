@@ -314,12 +314,12 @@ const sorted = computed(() =>
                 :class="[
                   'group relative w-full rounded-xl px-3 py-2.5 text-left transition-all duration-300 ease-p2-expo',
                   cat.is_active === 1
-                    ? 'text-white shadow-sm'
+                    ? 'shadow-sm'
                     : 'text-[var(--p2-text)] hover:bg-[var(--p2-accent-soft)]',
                 ]"
                 :style="
                   cat.is_active === 1
-                    ? { background: 'linear-gradient(135deg, var(--p2-accent) 0%, var(--p2-accent-2) 100%)' }
+                    ? { background: 'var(--p2-accent-2)', color: 'var(--p2-on-accent-2)' }
                     : undefined
                 "
                 @click="$emit('select', cat.id)"
@@ -328,11 +328,10 @@ const sorted = computed(() =>
                   <span
                     :class="[
                       'grid h-7 w-7 shrink-0 place-items-center rounded-lg',
-                      cat.is_active === 1 ? 'bg-white/20 text-white' : '',
                     ]"
                     :style="cat.is_active !== 1
                       ? { color: 'var(--p2-accent)', background: 'var(--p2-accent-soft)' }
-                      : undefined"
+                      : { background: 'color-mix(in srgb, currentColor 18%, transparent)' }"
                     :title="typeLabel(cat.type)"
                   >
                     <component :is="typeIcon(cat.type)" class="h-3.5 w-3.5" />
@@ -341,7 +340,7 @@ const sorted = computed(() =>
                     <div class="truncate text-sm font-medium">{{ cat.name }}</div>
                     <div
                       class="p2-mono mt-0.5 text-[11px] tracking-wide"
-                      :class="cat.is_active === 1 ? 'text-white/80' : 'text-[var(--p2-text-subtle)]'"
+                      :class="cat.is_active === 1 ? 'opacity-80' : 'text-[var(--p2-text-subtle)]'"
                     >
                       {{ formatDate(cat.created_at) }}
                     </div>
@@ -498,7 +497,7 @@ const sorted = computed(() =>
             <span
               v-if="cat.is_active === 1"
               class="absolute inset-y-2 left-0 w-0.5 rounded-r-full"
-              :style="{ background: 'var(--p2-accent)' }"
+              :style="{ background: 'var(--p2-accent-2)' }"
             />
             <div class="flex items-center gap-2.5">
               <span

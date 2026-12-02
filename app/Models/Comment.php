@@ -52,6 +52,6 @@ class Comment extends Model
 
     public function authorName(): string
     {
-        return $this->guest?->label ?? $this->user?->name ?? 'Someone';
+        return $this->guest?->label ?? $this->user?->label ?? 'Someone';
     }
 }

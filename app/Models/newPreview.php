@@ -60,6 +60,32 @@ class newPreview extends Model
     }
 
     /** The theme to show: the preview's own, else its client's, else the default theme. */
+    /**
+     * Who may view this preview (viewer pages, their data and their files).
+     *
+     * A public preview: anyone with the link. A login-required one: Planet
+     * Nine staff, users of the preview's own client, and the users listed in
+     * its team_members; any other account is refused, not just logged-out
+     * visitors.
+     */
+    public function canBeViewedBy(?User $user): bool
+    {
+        if (! $this->requires_login) {
+            return true;
+        }
+        if (! $user) {
+            return false;
+        }
+        if ($user->client_id && (int) $user->client_id === (int) $this->client_id) {
+            return true;
+        }
+        if (in_array((int) $user->id, array_map('intval', (array) ($this->team_members ?? [])), true)) {
+            return true;
+        }
+
+        return $user->client_id && Client::whereKey($user->client_id)->where('name', 'Planet Nine')->exists();
+    }
+
     public function themePalette(): ?ColorPalette
     {
         return ColorPalette::find($this->color_palette_id)

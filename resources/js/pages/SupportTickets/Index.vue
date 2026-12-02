@@ -158,7 +158,7 @@ const getPriorityColor = (priority: string) => {
 <template>
 
     <Head title="Support Tickets" />
-    <div class="min-h-screen bg-white dark:bg-black">
+    <div class="min-h-screen bg-background dark:bg-black">
             <div class="p-4 sm:p-6">
                 <div
                     class="mb-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-0 sm:justify-between">

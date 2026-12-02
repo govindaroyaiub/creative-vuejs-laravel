@@ -271,7 +271,9 @@ export function createReviewDemo(opts: {
     roundName: string
     type: string
     reviewing: string | null
-  }>({ round: [], roundName: '', type: 'banner', reviewing: null })
+    /** The creative whose comments are open inline under it (one at a time). */
+    inline: string | null
+  }>({ round: [], roundName: '', type: 'banner', reviewing: null, inline: null })
 
   /** Called by the creative footers so the demo knows which round is showing. */
   const trackRound = (ctx: any, type: string) => {

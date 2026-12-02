@@ -215,7 +215,7 @@ const getFileSize = (bytes: number) => {
 <template>
 
     <Head title="Media Library" />
-    <div class="min-h-screen bg-white dark:bg-black">
+    <div class="min-h-screen bg-background dark:bg-black">
             <div class="p-4 md:p-6">
                 <!-- Search & Upload (aligned like FileTransfers) -->
                 <div class="mb-4 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">

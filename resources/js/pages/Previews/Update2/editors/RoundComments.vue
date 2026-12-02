@@ -124,7 +124,7 @@ const reviewUrl = computed(() => `/previews/review/${(tree.preview as any).slug}
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h3 class="inline-flex items-center gap-2 text-sm font-semibold tracking-tight text-[var(--p2-text)]">
         <MessageSquare class="h-4 w-4" /> Client comments
-        <span v-if="openCount" class="rounded-full px-2 py-0.5 text-[10px] font-semibold text-white" :style="{ background: 'var(--p2-accent)' }">{{ openCount }} open</span>
+        <span v-if="openCount" class="rounded-full px-2 py-0.5 text-[10px] font-semibold text-[var(--p2-on-accent)]" :style="{ background: 'var(--p2-accent)' }">{{ openCount }} open</span>
         <Loader2 v-if="loading" class="h-3.5 w-3.5 animate-spin text-[var(--p2-text-subtle)]" />
       </h3>
       <div class="flex items-center gap-3 text-[11px]">
@@ -166,7 +166,7 @@ const reviewUrl = computed(() => `/previews/review/${(tree.preview as any).slug}
         <form v-if="replyTo === t.root.id" class="mt-2 flex gap-2" @submit.prevent="sendReply(t.root)">
           <label :for="`reply-${t.root.id}`" class="sr-only">Reply</label>
           <input :id="`reply-${t.root.id}`" v-model="replyDraft" class="min-w-0 flex-1 rounded-lg border bg-transparent px-2.5 py-1.5 text-sm text-[var(--p2-text)] outline-none" :style="{ borderColor: 'var(--p2-border)' }" placeholder="Reply to the client…" />
-          <button type="submit" class="rounded-full px-3 text-xs font-semibold text-white disabled:opacity-50" :style="{ background: 'var(--p2-accent)' }" :disabled="busy || !replyDraft.trim()">Send</button>
+          <button type="submit" class="rounded-full px-3 text-xs font-semibold text-[var(--p2-on-accent)] disabled:opacity-50" :style="{ background: 'var(--p2-accent)' }" :disabled="busy || !replyDraft.trim()">Send</button>
         </form>
         <button v-else type="button" class="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-[var(--p2-text-muted)] hover:text-[var(--p2-text)]" @click="replyTo = t.root.id; replyDraft = ''">
           <CornerDownRight class="h-3 w-3" /> Reply

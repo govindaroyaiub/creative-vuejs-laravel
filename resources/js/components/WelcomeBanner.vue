@@ -111,7 +111,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .welcome-glow {
-    background: radial-gradient(ellipse at center, hsl(var(--primary) / 0.18) 0%, hsl(var(--primary) / 0.04) 35%, transparent 70%);
+    /* solid colours only: no glow */
+    background: none;
     animation: welcome-glow-breathe 2.8s ease-in-out forwards;
 }
 @keyframes welcome-glow-breathe {
@@ -121,16 +122,7 @@ onBeforeUnmount(() => {
 }
 
 .welcome-headline {
-    background: linear-gradient(120deg, hsl(var(--foreground)) 0%, hsl(var(--primary)) 50%, hsl(var(--foreground)) 100%);
-    background-size: 200% auto;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation: welcome-shimmer 2.4s linear forwards;
-}
-@keyframes welcome-shimmer {
-    from { background-position: 0% center; }
-    to   { background-position: 200% center; }
+    color: hsl(var(--foreground));
 }
 
 .welcome-icon-pulse {

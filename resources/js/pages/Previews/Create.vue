@@ -81,7 +81,7 @@ const submit = () => {
 <template>
 
     <Head title="Create Preview" />
-    <div class="min-h-screen bg-[#FFFFFF] dark:bg-black font-mono py-8">
+    <div class="min-h-screen bg-background dark:bg-black font-mono py-8">
             <div class="mx-auto w-full max-w-4xl px-4 sm:px-6 lg:px-8 space-y-6">
                 <h1 class="text-base font-semibold font-mono text-black dark:text-white">
                     Create preview</h1>

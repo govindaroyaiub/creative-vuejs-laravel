@@ -135,7 +135,7 @@ const childAssetType = computed<AssetType | undefined>(() =>
       :style="{
         paddingLeft: depth * 16 + 8 + 'px',
         ...(isSelected
-          ? { background: 'linear-gradient(135deg, var(--p2-accent) 0%, var(--p2-accent-2) 100%)', color: 'white' }
+          ? { background: 'var(--p2-accent-2)', color: 'var(--p2-on-accent-2)' }
           : { color: 'var(--p2-text)' }),
       }"
       :class="!isSelected && 'hover:bg-[var(--p2-accent-soft)]'"
@@ -163,13 +163,13 @@ const childAssetType = computed<AssetType | undefined>(() =>
       <PackageCheck
         v-if="kind === 'feedback' && node.is_delivered === 1"
         class="h-3 w-3 shrink-0"
-        :class="isSelected ? 'text-white/90' : 'text-emerald-600'"
+        :class="isSelected ? 'opacity-90' : 'text-emerald-600'"
         aria-label="Delivered"
       />
       <CheckCircle2
         v-else-if="kind === 'feedback' && node.is_approved === 1"
         class="h-3 w-3 shrink-0"
-        :class="isSelected ? 'text-white/90' : 'text-emerald-500'"
+        :class="isSelected ? 'opacity-90' : 'text-emerald-500'"
         aria-label="Approved"
       />
       <span

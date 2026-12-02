@@ -1,7 +1,7 @@
 <template>
 
     <Head title="Documentations" />
-        <div class="min-h-screen bg-white dark:bg-black">
+        <div class="min-h-screen bg-background dark:bg-black">
             <div class="container mx-auto px-4 py-6 sm:py-8 max-w-5xl">
                 <!-- Header Section -->
                 <div class="text-center mb-6 px-4">

@@ -1007,7 +1007,7 @@ const formatNumber = (num: number) => {
 
     <Head title="Dashboard" />
 
-    <div class="min-h-screen bg-[#FFFFFF] dark:bg-black font-mono">
+    <div class="min-h-screen bg-background dark:bg-black font-mono">
             <div class="p-6 space-y-12">
                 <!-- Header -->
                 <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8 lg:gap-0">

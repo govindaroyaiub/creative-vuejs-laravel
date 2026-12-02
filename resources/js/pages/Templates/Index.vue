@@ -146,7 +146,7 @@ function gotoLink(link: any) {
 <template>
 
     <Head title="Templates" />
-    <div class="min-h-screen bg-white dark:bg-black">
+    <div class="min-h-screen bg-background dark:bg-black">
             <div class="p-4 md:p-6 space-y-4">
                 <div class="flex items-center justify-between gap-4">
                     <div class="flex-1">

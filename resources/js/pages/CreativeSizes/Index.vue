@@ -179,7 +179,7 @@ async function remove(id: number) {
 <template>
 
     <Head title="Creative Sizes" />
-        <div class="min-h-screen bg-white dark:bg-black font-mono">
+        <div class="min-h-screen bg-background dark:bg-black font-mono">
             <div class="p-4 md:p-6 space-y-4">
                 <!-- Top bar: tabs + search + add -->
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

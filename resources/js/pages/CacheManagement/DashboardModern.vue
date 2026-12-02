@@ -3,7 +3,7 @@
     <Head title="Server Management" />
 
     <!-- Modern Minimal Background -->
-    <div class="min-h-screen bg-white dark:bg-black animate-fadeIn font-mono">
+    <div class="min-h-screen bg-background dark:bg-black animate-fadeIn font-mono">
             <!-- Clean Header -->
             <div class="container mx-auto px-4 max-w-8xl">
                 <header class="backdrop-blur-xl sticky top-0 z-50 bg-white dark:bg-black">

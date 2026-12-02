@@ -103,3 +103,13 @@ it('sends banner stylesheets and scripts with the right type', function () {
     $this->get('/uploads/banners/x/style.css')->assertOk()->assertHeader('Content-Type', 'text/css; charset=utf-8');
     $this->get('/uploads/banners/x/app.js')->assertOk()->assertHeader('Content-Type', 'text/javascript; charset=utf-8');
 });
+
+it('finds the banner when its folder sits deeper, files in sub-folders too', function () {
+    $t = reviewTree();
+    $t['banner']->update(['path' => 'uploads/banners/demo/r2_970x250/']);
+    mediaFile($this, 'uploads/banners/demo/r2_970x250/index.html');
+    mediaFile($this, 'uploads/banners/demo/r2_970x250/img/logo.png');
+
+    $this->get('/uploads/banners/demo/r2_970x250/index.html')->assertOk();
+    $this->get('/uploads/banners/demo/r2_970x250/img/logo.png')->assertOk();
+});

@@ -140,3 +140,108 @@ export const SUBJECT_LABELS: Record<string, string> = {
   'App\\Models\\newSocial': 'Social',
   'App\\Models\\newGif': 'GIF',
 }
+
+// ---------------------------------------------------------------------------
+// One plain sentence per history entry
+// ---------------------------------------------------------------------------
+
+/** "banner", "the round", … as used in a sentence. */
+const NOUN: Record<string, string> = {
+  'App\\Models\\newPreview': 'the preview',
+  'App\\Models\\newCategory': 'the project',
+  'App\\Models\\newFeedback': 'the round',
+  'App\\Models\\newFeedbackSet': 'the version',
+  'App\\Models\\newVersion': 'the set',
+  'App\\Models\\newBanner': 'banner',
+  'App\\Models\\newVideo': 'video',
+  'App\\Models\\newSocial': 'social post',
+  'App\\Models\\newGif': 'GIF',
+}
+
+const quote = (s: string) => `“${s}”`
+const clipQuote = (s: string, n = 90) => quote(s.length > n ? s.slice(0, n).trimEnd() + '…' : s)
+
+/** "the round “ROUND 1”", "banner 300x250", "an unnamed set". */
+function subjectOf(row: any): string {
+  const noun = NOUN[row.subject_type] ?? 'an item'
+  const attrs = row.properties?.attributes || row.properties?.old || {}
+  const name = String(attrs.name ?? '').trim()
+  if (row.subject_type === 'App\\Models\\newPreview') return 'the preview'
+  if (!name) return noun.startsWith('the ') ? `an unnamed ${noun.slice(4)}` : `a ${noun}`
+  return noun.startsWith('the ') ? `${noun} ${quote(name)}` : `${noun} ${name}`
+}
+
+/** One clause per visible field change, e.g. "renamed it to “Retail”". */
+function clauseFor(c: FieldChange): string {
+  switch (c.key) {
+    case 'name': return `renamed it from ${quote(c.before ?? '')} to ${quote(c.after ?? '')}`
+    case 'description': return 'changed its notes'
+    case 'path': return c.text?.includes('added') ? 'uploaded its file' : 'replaced its file'
+    case 'backup_path': return c.text?.toLowerCase().includes('removed') ? 'removed its backup image' : 'uploaded its backup image'
+    case 'companion_banner_path': return c.text?.toLowerCase().includes('removed') ? 'removed its companion banner' : 'uploaded its companion banner'
+    case 'position': return 'moved it'
+    case 'size_id': return `changed its size to ${c.after}`
+    case 'placement': return `set its frame to ${c.after}`
+    case 'team_members': return `changed the team (${c.text})`
+    case 'client_id': return `changed the client to ${c.after}`
+    case 'header_logo_id': return `changed the header logo to ${c.after}`
+    case 'color_palette_id': return `changed the theme to ${c.after}`
+    case 'requires_login': return c.after === 'Yes' ? 'made it login-only' : 'made it public'
+    case 'is_storyboard': return c.after === 'Yes' ? 'marked it as the storyboard' : 'unmarked it as the storyboard'
+    case 'is_approved': return c.after === 'Yes' ? 'marked it approved' : 'removed its approval'
+    case 'is_delivered': return c.after === 'Yes' ? 'marked it delivered' : 'removed its delivery'
+    case 'type': return `changed its type to ${c.after}`
+    default: {
+      // show_footer, show_tour_guide, …: "turned the footer on"
+      if (c.before !== undefined && (c.after === 'On' || c.after === 'Off')) return `turned the ${c.label.toLowerCase()} ${c.after.toLowerCase()}`
+      return `changed its ${c.label.toLowerCase()} to ${c.after ?? '—'}`
+    }
+  }
+}
+
+/** "a, b and c" */
+const listOf = (parts: string[]) => (parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`)
+
+const ROUND_VERBS: Record<string, string> = {
+  approved: 'approved',
+  marked_approved: 'marked as approved',
+  withdrawn: 'withdrew the approval of',
+  issue_reported: 'reported an issue with',
+  delivered: 'delivered',
+  delivery_withdrawn: 'withdrew the delivery of',
+}
+
+/**
+ * The whole entry as one sentence (no full stop), e.g.
+ *  "Govinda renamed the round “Round 1”: renamed it from … to …"
+ *  "Sarah (talpa.nl) approved Round 2: “Looks great”"
+ * Returns '' for an edit with nothing worth saying.
+ */
+export function sentenceOf(row: any, lookups: Lookups): string {
+  const who = row.actor ?? row.causer?.name ?? 'Someone'
+
+  if (row.kind === 'round') {
+    const verb = ROUND_VERBS[row.event] ?? row.event
+    const note = row.note ? `: ${clipQuote(row.note)}` : ''
+    if (row.event === 'marked_approved') return `${who} marked ${row.round} as approved${note}`
+    return `${who} ${verb} ${row.round}${note}`
+  }
+
+  if (row.kind === 'comment') {
+    return `${who} ${row.reply ? 'replied on' : 'commented on'} ${row.creative} in ${row.round}: ${clipQuote(row.body)}`
+  }
+
+  const d = (row.description || '').toLowerCase()
+  const subject = subjectOf(row)
+  if (d === 'created') return `${who} added ${subject}`
+  if (d === 'deleted') return `${who} deleted ${subject}`
+
+  const changes = fieldChanges(row, lookups)
+  if (!changes.length) return ''
+  // A rename alone reads best as "renamed X to Y".
+  if (changes.length === 1 && changes[0]!.key === 'name') {
+    const noun = NOUN[row.subject_type] ?? 'an item'
+    return `${who} renamed ${noun} ${quote(changes[0]!.before ?? '')} to ${quote(changes[0]!.after ?? '')}`
+  }
+  return `${who} updated ${subject}: ${listOf(changes.map(clauseFor))}`
+}

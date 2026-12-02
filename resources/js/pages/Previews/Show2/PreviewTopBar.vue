@@ -57,7 +57,7 @@ const isPlanetNineStaff = computed(() => props.authUserClientName === 'Planet Ni
       aria-hidden="true"
       class="pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-70"
       :style="{
-        background: 'linear-gradient(90deg, transparent 0%, var(--p2-accent) 35%, var(--p2-accent-2) 65%, transparent 100%)',
+        background: 'var(--p2-accent-2)',
       }"
     />
     <div class="mx-auto flex w-full max-w-[2000px] items-center gap-3 px-4 py-3 lg:gap-4 lg:px-8">

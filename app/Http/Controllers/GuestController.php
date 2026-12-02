@@ -81,7 +81,7 @@ class GuestController extends Controller
         if ($user = Auth::user()) {
             $team = $preview ? \App\Support\PreviewTeam::has($user, $preview) : false;
 
-            return ['kind' => 'user', 'name' => $user->name, 'email' => $user->email, 'label' => $user->name, 'team' => $team];
+            return ['kind' => 'user', 'name' => $user->name, 'email' => $user->email, 'label' => $user->label, 'team' => $team];
         }
         if ($guest = $this->guests->current($request)) {
             return ['kind' => 'guest', 'name' => $guest->name, 'email' => $guest->email, 'label' => $guest->label, 'team' => false];

@@ -788,14 +788,8 @@ body {
 
     position: relative;
     min-height: 100vh;
-    /* Aurora-bloomed deep-space backdrop — three radial washes
-       layered on the base. Mirrors show2's dark-mode ambient. */
-    background:
-        radial-gradient(70% 55% at 5% 0%, rgba(var(--accent-rgb), 0.24) 0%, transparent 65%),
-        radial-gradient(60% 55% at 100% 25%, rgba(126, 212, 205, 0.16) 0%, transparent 70%),
-        radial-gradient(60% 60% at 100% 100%, rgba(var(--accent-rgb), 0.18) 0%, transparent 75%),
-        radial-gradient(ellipse at 50% 30%, #14102a 0%, var(--bg) 60%),
-        var(--bg);
+    /* Solid backdrop: no coloured washes. */
+    background: var(--bg);
     color: var(--ink);
     font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     font-feature-settings: 'cv11', 'ss01', 'tnum';
@@ -948,7 +942,7 @@ body {
 .ob-head-line {
     width: min(60%, 360px);
     height: 1px;
-    background: linear-gradient(to right, transparent, var(--accent), transparent);
+    background: var(--accent);
     margin: 1.5rem auto 0;
     transform-origin: center;
 }

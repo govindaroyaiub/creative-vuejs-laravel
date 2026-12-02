@@ -314,7 +314,7 @@ const totalClients = computed(() => clients.value?.total || 0);
 <template>
 
     <Head title="Clients Management" />
-    <div class="min-h-screen bg-white dark:bg-black">
+    <div class="min-h-screen bg-background dark:bg-black">
             <div class="p-6 space-y-6">
                 <!-- Stats Cards -->
                 <div class="grid grid-cols-1 md:grid-cols-1 gap-6">

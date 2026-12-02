@@ -41,6 +41,6 @@ class RoundEvent extends Model
     /** "Sarah (talpa.nl)" or the user's name. */
     public function actorName(): ?string
     {
-        return $this->guest?->label ?? $this->user?->name;
+        return $this->guest?->label ?? $this->user?->label;
     }
 }

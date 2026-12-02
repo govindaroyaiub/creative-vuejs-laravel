@@ -150,7 +150,7 @@ class ReviewController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        $this->notifier->roundDecision($round, $event, $guest?->label ?? $user->name, $note, $user?->id, $guest?->id);
+        $this->notifier->roundDecision($round, $event, $guest?->label ?? $user->label, $note, $user?->id, $guest?->id);
 
         return response()->json($this->roundState($request, $round->fresh(['category', 'approver', 'approverGuest'])));
     }
@@ -189,6 +189,7 @@ class ReviewController extends Controller
     {
         $preview = newPreview::findOrFail($previewId);
         abort_if($preview->requires_login && ! Auth::check(), 403, 'This preview requires you to be logged in.');
+        abort_unless($preview->canBeViewedBy(Auth::user()), 403, "You don't have access to this preview.");
 
         return $preview;
     }

@@ -28,14 +28,14 @@ const toggle = () => { isOpen.value = !isOpen.value }
           :style="{
             borderColor: 'var(--p2-hairline)',
             background:
-              'linear-gradient(135deg, color-mix(in srgb, var(--p2-accent) 9%, transparent) 0%, color-mix(in srgb, var(--p2-accent-2) 7%, transparent) 100%)',
+              'color-mix(in srgb, var(--p2-accent) 8%, transparent)',
           }"
         >
           <div
             class="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white shadow-md"
             :style="{
               background:
-                'linear-gradient(135deg, var(--p2-accent), var(--p2-accent-2))',
+                'var(--p2-accent)',
               boxShadow:
                 '0 8px 22px -6px color-mix(in srgb, var(--p2-accent) 50%, transparent)',
             }"
@@ -114,7 +114,7 @@ const toggle = () => { isOpen.value = !isOpen.value }
       :class="isOpen ? '' : 'hover:scale-105'"
       :style="{
         background:
-          'linear-gradient(135deg, var(--p2-accent), var(--p2-accent-2))',
+          'var(--p2-accent)',
         boxShadow:
           '0 18px 50px -10px color-mix(in srgb, var(--p2-accent) 50%, transparent)',
       }"

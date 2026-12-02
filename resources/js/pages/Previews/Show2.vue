@@ -19,6 +19,7 @@ import IntroAssistant from './Show2/IntroAssistant.vue'
 // The cards bind `banner-area-{W}-{H}` on their outer wrapper and the
 // stylesheet shrinks + transform-scales matching widths. See file header.
 import '../../../css/preview-banner-responsive.css'
+import { contrast } from '@/lib/palette-theme'
 
 type Palette = {
   id: number
@@ -43,7 +44,7 @@ const props = defineProps<{
   isAuthenticated: boolean
   initialPayload?: any
   /** Who is looking (user / verified guest); names the viewer in "who's here". */
-  viewer?: { label: string } | null | undefined
+  viewer?: { label: string; name?: string } | null | undefined
 }>()
 
 const DEFAULT_PALETTE = {
@@ -370,9 +371,16 @@ onUnmounted(() => {
   }
 })
 
+/** White or near-black text, whichever contrasts more with a solid colour. */
+const onColor = (hex: string) =>
+  /^#[0-9a-f]{6}$/i.test(hex) && contrast(hex, '#ffffff') < contrast(hex, '#111113') ? '#111113' : '#ffffff'
+
 const themeStyle = computed(() => ({
   '--p2-accent': accent.value,
   '--p2-accent-2': accent2.value,
+  // Text on a solid accent: white or near-black, whichever reads better.
+  '--p2-on-accent':   onColor(accent.value),
+  '--p2-on-accent-2': onColor(accent2.value),
   '--p2-accent-3': accent3.value,
   '--p2-accent-soft': accentSoft.value,
   '--p2-accent-muted': accentMuted.value,
@@ -537,6 +545,7 @@ const themeStyle = computed(() => ({
       :open="isIntroOpen"
       :preview-name="preview?.name || ''"
       :client-name="client?.name || ''"
+      :viewer-name="viewer?.name || ''"
       @update:open="onIntroOpenChange"
     />
 
@@ -577,9 +586,9 @@ const themeStyle = computed(() => ({
   --p2-text: #18181b;
   --p2-text-muted: #71717a;
   --p2-text-subtle: #a1a1aa;
-  --p2-border: rgba(15, 15, 20, 0.08);
-  --p2-border-strong: rgba(15, 15, 20, 0.16);
-  --p2-hairline: rgba(15, 15, 20, 0.06);
+  --p2-border: rgba(15, 15, 20, 0.14);
+  --p2-border-strong: rgba(15, 15, 20, 0.24);
+  --p2-hairline: rgba(15, 15, 20, 0.09);
   /* ---------- Motion tokens (Planet Nine cinema easings) ---------- */
   --p2-ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --p2-ease-cinema: cubic-bezier(0.22, 1, 0.36, 1);
@@ -614,18 +623,13 @@ const themeStyle = computed(() => ({
   position: fixed;
   inset: 0;
   z-index: 0;
-  background:
-    radial-gradient(55% 45% at 0% 0%, var(--p2-accent-soft) 0%, transparent 70%),
-    radial-gradient(40% 40% at 100% 0%, var(--p2-accent-2-soft) 0%, transparent 75%);
+  background: none; /* solid colours only: no tinted wash */
   opacity: 0.5;
 }
 
 /* Dark-mode ambient: full Planet Nine aurora bloom. */
 .dark .show2-ambient {
-  background:
-    radial-gradient(70% 55% at 5% 0%, var(--p2-accent-glow) 0%, transparent 65%),
-    radial-gradient(60% 55% at 100% 25%, var(--p2-accent-2-glow) 0%, transparent 70%),
-    radial-gradient(60% 60% at 100% 100%, var(--p2-accent-glow) 0%, transparent 75%);
+  background: none;
   opacity: 0.55;
 }
 
@@ -768,8 +772,10 @@ const themeStyle = computed(() => ({
   filter: invert(1);
 }
 
-/* Focus rings — 2px accent ring on every interactive surface. */
-.show2-root :focus-visible {
+/* Focus rings — 2px accent ring on buttons, links and the like. Text fields
+   are left out: they show focus with their own border, and a ring on a
+   textarea sitting inside a rounded box drew a hard rectangle inside it. */
+.show2-root :focus-visible:not(input):not(textarea):not(select) {
   outline: none;
   box-shadow: 0 0 0 2px var(--p2-bg), 0 0 0 4px var(--p2-accent);
   border-radius: inherit;

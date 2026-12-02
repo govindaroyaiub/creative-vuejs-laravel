@@ -103,7 +103,7 @@ const updatePriority = async (newPriority: string) => {
 
     <Head :title="`Ticket #${ticket.id}`" />
     <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="min-h-screen bg-white dark:bg-black">
+        <div class="min-h-screen bg-background dark:bg-black">
             <div class="p-4 sm:p-6 max-w-5xl mx-auto">
                 <!-- Header -->
                 <div

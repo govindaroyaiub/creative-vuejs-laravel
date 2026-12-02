@@ -75,7 +75,7 @@ const cmyk = (c: WadaColor) => c.cmyk.join(' · ')
 <template>
   <Head title="Wada Collection" />
 
-  <div class="min-h-screen bg-white dark:bg-black">
+  <div class="min-h-screen bg-background dark:bg-black">
     <div class="space-y-6 p-6">
       <!-- Header -->
       <div class="flex flex-wrap items-end gap-4">

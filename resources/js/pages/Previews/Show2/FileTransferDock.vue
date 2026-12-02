@@ -37,7 +37,7 @@ watch(() => props.fileTransfer?.slug, showOnce)
         class="flex items-center gap-3 rounded-2xl border p-3 pr-2 shadow-2xl backdrop-blur-md"
         :style="{ borderColor: 'var(--p2-border)', background: 'var(--p2-surface-muted)' }">
         <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white"
-          :style="{ background: 'linear-gradient(135deg, var(--p2-accent) 0%, var(--p2-accent-2) 100%)' }">
+          :style="{ background: 'var(--p2-accent)' }">
           <Package class="h-5 w-5" />
         </span>
         <div class="min-w-0 flex-1">

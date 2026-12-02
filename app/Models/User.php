@@ -50,6 +50,20 @@ class User extends Authenticatable
         return $this->belongsTo(Client::class);
     }
 
+    /**
+     * How the user is named next to their comments, approvals and history:
+     * "Mark (Dirk)" for a client's account, just the name for Planet Nine
+     * staff (and for accounts without a company).
+     */
+    public function getLabelAttribute(): string
+    {
+        $company = $this->relationLoaded('client')
+            ? $this->client?->name
+            : ($this->client_id ? Client::whereKey($this->client_id)->value('name') : null);
+
+        return $company && $company !== 'Planet Nine' ? "{$this->name} ({$company})" : $this->name;
+    }
+
     public function notifications()
     {
         return $this->hasMany(Notification::class);

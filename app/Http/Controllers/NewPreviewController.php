@@ -300,6 +300,8 @@ class NewPreviewController extends Controller
                 'preview_id' => $id,
             ]);
         }
+        // Logged in, but not someone this login-required preview is for.
+        abort_unless($preview->canBeViewedBy(Auth::user()), 403, "You don't have access to this preview.");
 
         // Continue with preview rendering
         // Old viewer: palette images are gone, so its image slots are empty and
@@ -376,6 +378,8 @@ class NewPreviewController extends Controller
                 'preview_id' => $preview->id,
             ]);
         }
+        // Logged in, but not someone this login-required preview is for.
+        abort_unless($preview->canBeViewedBy(Auth::user()), 403, "You don't have access to this preview.");
 
         $palette = $preview->themePalette();
         $client = Client::select(['id', 'name', 'logo'])->find($preview->client_id);
@@ -594,10 +598,6 @@ class NewPreviewController extends Controller
         $client = Client::select(['id', 'name', 'logo'])->find($preview->client_id);
         $client_name = $client->name;
 
-        // Color palette — same shape as Show2 sends, so the editor can
-        // theme its accent (--p2-accent) to match the live preview.
-        $palette = $preview->themePalette();
-
         return Inertia::render('Previews/Update2', [
             'preview' => $preview,
             'preview_id' => $preview_id,
@@ -607,7 +607,6 @@ class NewPreviewController extends Controller
             'client_name' => $client_name,
             'bannerSizes' => BannerSize::orderBy('width')->orderBy('height')->get(),
             'videoSizes' => VideoSize::orderBy('width')->orderBy('height')->get(),
-            'palette' => $palette?->toViewArray(),
         ]);
     }
 
@@ -632,7 +631,6 @@ class NewPreviewController extends Controller
         }
 
         $client = Client::select(['id', 'name', 'logo'])->find($preview->client_id);
-        $palette = $preview->themePalette();
 
         return Inertia::render('Previews/Update2', [
             'preview'      => $preview,
@@ -642,7 +640,6 @@ class NewPreviewController extends Controller
             'client_name'  => $client?->name,
             'bannerSizes'  => BannerSize::orderBy('width')->orderBy('height')->get(),
             'videoSizes'   => VideoSize::orderBy('width')->orderBy('height')->get(),
-            'palette'      => $palette?->toViewArray(),
         ]);
     }
 
@@ -1413,7 +1410,59 @@ class NewPreviewController extends Controller
             ->orderByDesc('id')
             ->paginate($perPage);
 
-        return response()->json($logs->toArray() + ['lookups' => $this->activityLookups($logs->items())]);
+        $page = $logs->toArray();
+        $page['data'] = $this->withReviewActivity($page['data'], $logs, $preview, $buckets[\App\Models\newFeedback::class]);
+
+        return response()->json($page + ['lookups' => $this->activityLookups($logs->items())]);
+    }
+
+    /**
+     * History is everything that happened to the preview, so besides the
+     * saved edits (activity log) it lists comments and round decisions
+     * (approved, delivered, …). Those are merged in for the same stretch of
+     * time this page of edits covers, newest first.
+     */
+    private function withReviewActivity(array $rows, $logs, newPreview $preview, array $roundIds): array
+    {
+        $items = $logs->items();
+        $upper = $logs->currentPage() === 1 ? null : ($items[0]->created_at ?? null);
+        $lower = $logs->hasMorePages() ? (end($items)->created_at ?? null) : null;
+        $window = function ($q) use ($upper, $lower) {
+            if ($upper) $q->where('created_at', '<=', $upper);
+            if ($lower) $q->where('created_at', '>', $lower);
+        };
+        $roundNames = \App\Models\newFeedback::whereIn('id', $roundIds ?: [0])->pluck('name', 'id');
+
+        foreach (\App\Models\RoundEvent::with(['user:id,name', 'guest'])->whereIn('feedback_id', $roundIds ?: [0])->where($window)->get() as $e) {
+            $rows[] = [
+                'id' => 'round-'.$e->id,
+                'kind' => 'round',
+                'event' => $e->type,
+                'actor' => $e->actorName() ?? 'Someone',
+                'round' => $roundNames[$e->feedback_id] ?? 'a round',
+                'subject_id' => $e->feedback_id,
+                'note' => $e->note,
+                'created_at' => $e->created_at?->toJSON(),
+            ];
+        }
+
+        foreach (\App\Models\Comment::with(['user:id,name', 'guest'])->where('preview_id', $preview->id)->where($window)->get() as $c) {
+            $rows[] = [
+                'id' => 'comment-'.$c->id,
+                'kind' => 'comment',
+                'actor' => $c->authorName(),
+                'round' => $roundNames[$c->feedback_id] ?? 'a round',
+                'creative' => \App\Services\ReviewNotifier::creativeLabel($c),
+                'reply' => (bool) $c->parent_id,
+                'body' => \Illuminate\Support\Str::limit($c->body, 140),
+                'subject_id' => $c->feedback_id,
+                'created_at' => $c->created_at?->toJSON(),
+            ];
+        }
+
+        usort($rows, fn ($a, $b) => strcmp((string) ($b['created_at'] ?? ''), (string) ($a['created_at'] ?? '')));
+
+        return $rows;
     }
 
     /**

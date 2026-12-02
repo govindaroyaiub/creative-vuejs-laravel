@@ -278,6 +278,13 @@ const onKey = (e: KeyboardEvent, fn: () => void) => {
 textarea.rv-input:focus {
   outline: none;
   border-color: var(--p2-accent);
+  /* one soft halo on the box, nothing on the textarea inside it */
+  box-shadow: 0 0 0 3px var(--p2-accent-soft);
+}
+.rv-input textarea:focus,
+.rv-input textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 .rv-primary {
   background: var(--p2-accent);

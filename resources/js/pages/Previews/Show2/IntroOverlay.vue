@@ -10,6 +10,8 @@ const props = defineProps<{
   open: boolean
   previewName: string
   clientName: string
+  /** The person looking, when known (logged in, or a verified guest). */
+  viewerName?: string | undefined
 }>()
 
 const emit = defineEmits<{
@@ -346,7 +348,9 @@ const tooltipStyle = computed(() => {
   }
 })
 
-const greeting = computed(() => props.clientName?.trim() || 'there')
+// "Hello, Sarah." for someone we know (logged in, or a guest who verified
+// their email); otherwise the client: "Hello, De Bijenkorf."
+const greeting = computed(() => props.viewerName?.trim().split(/\s+/)[0] || props.clientName?.trim() || 'there')
 </script>
 
 <template>
@@ -392,13 +396,7 @@ const greeting = computed(() => props.clientName?.trim() || 'there')
                 <template v-if="stepIdx === 0">
                   <h2 class="mt-7 text-balance text-4xl font-semibold leading-tight tracking-tight text-white sm:text-5xl">
                     Hello,
-                    <span
-                      class="bg-clip-text text-transparent"
-                      :style="{
-                        backgroundImage:
-                          'linear-gradient(120deg, var(--p2-accent) 0%, var(--p2-accent-2) 100%)',
-                      }"
-                    >{{ greeting }}</span>.
+                    <span :style="{ color: 'color-mix(in srgb, var(--p2-accent) 65%, #ffffff)' }">{{ greeting }}</span>.
                   </h2>
                   <p class="mx-auto mt-4 max-w-md text-balance text-sm leading-relaxed text-zinc-300 sm:text-base">
                     Welcome to your review for
@@ -418,7 +416,7 @@ const greeting = computed(() => props.clientName?.trim() || 'there')
                       class="relative grid h-12 w-12 place-items-center rounded-full text-white"
                       :style="{
                         background:
-                          'linear-gradient(135deg, var(--p2-accent-2), var(--p2-accent))',
+                          'var(--p2-accent)',
                         boxShadow:
                           '0 18px 50px -10px color-mix(in srgb, var(--p2-accent-2) 55%, transparent)',
                       }"
@@ -463,7 +461,7 @@ const greeting = computed(() => props.clientName?.trim() || 'there')
                     class="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-95"
                     :style="{
                       background:
-                        'linear-gradient(135deg, var(--p2-accent), var(--p2-accent-2))',
+                        'var(--p2-accent)',
                       boxShadow:
                         '0 12px 36px -12px color-mix(in srgb, var(--p2-accent) 60%, transparent)',
                     }"
@@ -548,7 +546,7 @@ const greeting = computed(() => props.clientName?.trim() || 'there')
                 class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-95"
                 :style="{
                   background:
-                    'linear-gradient(135deg, var(--p2-accent), var(--p2-accent-2))',
+                    'var(--p2-accent)',
                 }"
                 @click="next"
               >
@@ -647,8 +645,8 @@ const greeting = computed(() => props.clientName?.trim() || 'there')
     transform 0.36s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* Drifting accent orbs (centered mode only) */
-.orbs { pointer-events: none; }
+/* Drifting accent orbs: off. Solid colours only, no blurred glows. */
+.orbs { pointer-events: none; display: none; }
 .orb {
   position: absolute;
   border-radius: 50%;

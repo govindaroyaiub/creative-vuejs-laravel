@@ -282,8 +282,8 @@ const sizeSummary = (version: any): string => {
         <!-- Only a named Version gets a header; no invented "Version A". -->
         <header v-if="hasName(set)" class="mb-5 flex items-center gap-3">
           <span
-            class="grid h-9 w-9 place-items-center rounded-full text-sm font-semibold text-white shadow-sm"
-            :style="{ background: 'linear-gradient(135deg, var(--p2-accent) 0%, var(--p2-accent-2) 100%)' }"
+            class="grid h-9 w-9 place-items-center rounded-full text-sm font-semibold shadow-sm"
+            :style="{ background: 'var(--p2-accent-2)', color: 'var(--p2-on-accent-2)' }"
           >
             {{ String.fromCharCode(65 + sIdx) }}
           </span>
@@ -312,7 +312,7 @@ const sizeSummary = (version: any): string => {
               v-if="!canFold(set) && hasName(version)"
               class="flex items-center gap-3 py-2"
             >
-              <span class="h-1.5 w-1.5 shrink-0 rounded-full" :style="{ background: 'var(--p2-accent)' }" />
+              <span class="h-1.5 w-1.5 shrink-0 rounded-full" :style="{ background: 'var(--p2-accent-2)' }" />
               <span class="text-sm font-medium text-[var(--p2-text)]">{{ version.name }}</span>
               <span
                 aria-hidden="true"

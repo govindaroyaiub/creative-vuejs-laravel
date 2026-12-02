@@ -11,7 +11,7 @@ defineProps<{
 
 <template>
     <header
-        class="flex h-16 shrink-0 items-center gap-2 border-b-2 border-[#E8E8E8] dark:border-[#222222] px-6 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12 md:px-4 bg-white dark:bg-black">
+        class="flex h-16 shrink-0 items-center gap-2 border-b-2 border-[#E8E8E8] dark:border-[#222222] px-6 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12 md:px-4 bg-background dark:bg-black">
         <div class="flex items-center gap-2 flex-1">
             <SidebarTrigger class="-ml-1" />
             <template v-if="breadcrumbs && breadcrumbs.length > 0">

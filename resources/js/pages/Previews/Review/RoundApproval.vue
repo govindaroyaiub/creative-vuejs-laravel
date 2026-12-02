@@ -221,16 +221,20 @@ watch(form, (f, prev) => {
   gap: 0.375rem;
   border-radius: 9999px;
   padding: 0 1rem;
-  background: #059669;
-  color: #fff;
+  /* The preview's theme accent, solid; text white or near-black, whichever reads. */
+  background: var(--p2-accent);
+  color: var(--p2-on-accent, #fff);
   font-size: 0.8125rem;
   font-weight: 600;
+  transition: filter 0.2s ease, transform 0.2s ease;
 }
 .primary:hover:not(:disabled) {
-  background: #10b981;
+  filter: brightness(1.08);
+  transform: translateY(-1px);
 }
 .primary.danger {
   background: #e11d48;
+  color: #fff;
 }
 .primary:disabled,
 .ghost:disabled {

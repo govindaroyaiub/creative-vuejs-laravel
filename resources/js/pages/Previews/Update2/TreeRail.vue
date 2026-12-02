@@ -81,8 +81,8 @@ const pick = (id: any) => {
 
         <button
           type="button"
-          class="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white shadow-sm"
-          :style="{ background: 'linear-gradient(135deg, var(--p2-accent) 0%, var(--p2-accent-2) 100%)' }"
+          class="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[var(--p2-on-accent)] shadow-sm"
+          :style="{ background: 'var(--p2-accent)' }"
           title="New project"
           aria-label="Add category"
           @click="$emit('add-category')"

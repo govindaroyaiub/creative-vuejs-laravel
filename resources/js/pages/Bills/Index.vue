@@ -87,7 +87,7 @@ onMounted(() => {
 <template>
 
     <Head title="Bills" />
-    <div class="min-h-screen bg-white dark:bg-black">
+    <div class="min-h-screen bg-background dark:bg-black">
             <div class="p-4 md:p-6">
                 <!-- Search & Add -->
                 <div class="mb-4 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">

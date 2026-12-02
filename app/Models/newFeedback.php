@@ -64,7 +64,7 @@ class newFeedback extends Model
     /** Who approved: "Sarah (talpa.nl)" for a guest, else the user's name. */
     public function approvedByName(): ?string
     {
-        return $this->approverGuest?->label ?? $this->approver?->name;
+        return $this->approverGuest?->label ?? $this->approver?->label;
     }
 
     public function feedbackSets()

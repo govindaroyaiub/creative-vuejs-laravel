@@ -1,7 +1,7 @@
 <template>
 
     <Head title="Edit Bill" />
-    <div class="min-h-screen bg-white dark:bg-black font-mono">
+    <div class="min-h-screen bg-background dark:bg-black font-mono">
             <div class="p-4">
                 <div class="max-w-6xl mx-auto space-y-6">
                     <!-- Bill Form -->

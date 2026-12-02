@@ -70,7 +70,7 @@ const submitTicket = () => {
 <template>
 
     <Head title="Create Support Ticket" />
-    <div class="min-h-screen bg-white dark:bg-black">
+    <div class="min-h-screen bg-background dark:bg-black">
             <div class="p-4 sm:p-6 max-w-4xl mx-auto">
                 <div
                     class="bg-white dark:bg-[#111111] rounded-lg border-2 border-[#E8E8E8] dark:border-[#222222] p-6 sm:p-8">

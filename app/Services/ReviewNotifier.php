@@ -21,7 +21,8 @@ use Illuminate\Support\Str;
  *  - Client comment: a bell item for the team (one per person per round per
  *    10 minutes, counting up), and an email digest of the round ~10 minutes
  *    after the last comment (SendCommentDigest).
- *  - Team reply to a client's thread: an email to that client.
+ *  - Team comment: a bell item for the rest of the team (no email); a reply
+ *    to a client's thread is also emailed to that client.
  *  - Client approves / withdraws / reports an issue: a bell item and an email
  *    to the team, right away.
  *
@@ -43,7 +44,9 @@ class ReviewNotifier
         $fromTeam = $comment->user && PreviewTeam::has($comment->user, $preview);
 
         if ($fromTeam) {
-            // The team answering a client: email the client who started the thread.
+            // The rest of the team hears about it (bell only, no email)...
+            $this->bellForComment($comment, $preview, teamOnly: true);
+            // ...and a reply to a client's thread is emailed to that client.
             if ($comment->parent_id) {
                 $this->emailReply($comment, $preview);
             }
@@ -162,7 +165,8 @@ class ReviewNotifier
         return $size?->width ? "{$size->width}x{$size->height}" : ($asset?->name ?: ucfirst($comment->asset_type));
     }
 
-    private function bellForComment(Comment $comment, newPreview $preview): void
+    /** @param bool $teamOnly  a team member's comment: tell only the rest of the team */
+    private function bellForComment(Comment $comment, newPreview $preview, bool $teamOnly = false): void
     {
         $round = $comment->round;
         $author = $comment->authorName();
@@ -172,6 +176,9 @@ class ReviewNotifier
         $since = now()->subMinutes(self::DIGEST_MINUTES);
 
         foreach (NotificationService::previewRecipients($preview->id, $comment->user_id) as $user) {
+            if ($teamOnly && ! PreviewTeam::has($user, $preview)) {
+                continue;
+            }
             // Still unread from the same person on the same round: count up instead of piling up.
             $open = Notification::where('user_id', $user->id)
                 ->where('type', 'comment_created')

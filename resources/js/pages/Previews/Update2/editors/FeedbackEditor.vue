@@ -91,8 +91,8 @@ const addSet = () => {
         <h3 class="text-sm font-semibold tracking-tight text-[var(--p2-text)]">Versions</h3>
         <button
           type="button"
-          class="inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-white transition-all duration-300 ease-p2-expo hover:-translate-y-0.5"
-          :style="{ background: 'linear-gradient(135deg, var(--p2-accent) 0%, var(--p2-accent-2) 100%)' }"
+          class="inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-[var(--p2-on-accent)] transition-all duration-300 ease-p2-expo hover:-translate-y-0.5"
+          :style="{ background: 'var(--p2-accent)' }"
           @click="addSet"
         >
           <Plus class="h-3 w-3" /> New version

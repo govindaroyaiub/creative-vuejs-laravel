@@ -425,7 +425,7 @@ const groups = computed(() => {
 <template>
 
     <Head title="Previews" />
-    <div class="min-h-screen bg-[#FFFFFF] dark:bg-black font-mono">
+    <div class="min-h-screen bg-background dark:bg-black font-mono">
             <div class="p-4 md:p-6 space-y-6">
                 <!-- Tabs / Search (Add button placed next to tabs) -->
                 <div class="flex items-center justify-between gap-4">
