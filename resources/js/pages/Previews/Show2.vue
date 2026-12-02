@@ -769,7 +769,8 @@ const themeStyle = computed(() => ({
 /* The mark is a dark slate wordmark on transparency, so on the dark theme's
    glass it sinks into the background. Inverting it lifts it back out. */
 .dark .show2-credit img {
-  filter: invert(1);
+  /* black first, then invert: a clean white logo (plain invert turned the navy yellowish) */
+    filter: brightness(0) invert(1);
 }
 
 /* Focus rings — 2px accent ring on buttons, links and the like. Text fields

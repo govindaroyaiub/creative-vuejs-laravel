@@ -50,6 +50,8 @@ interface RoundState {
 }
 
 const summary = store.roundSummary
+/** Set only when a report was actually sent (Cancel must not show the thanks). */
+const reported = ref(false)
 const round = ref<RoundState | null>(null)
 const loading = ref(false)
 const busy = ref(false)
@@ -62,6 +64,7 @@ const note = ref('')
 const load = async (id: number | null) => {
   round.value = null
   form.value = null
+  reported.value = false
   if (!id) return
   loading.value = true
   try {
@@ -93,8 +96,10 @@ const submit = async () => {
   busy.value = true
   error.value = ''
   try {
+    const sent = form.value
     const { data } = await axios.post(`/review/rounds/${round.value.id}/${path}`, { note: note.value.trim() || null })
     round.value = data
+    if (sent === 'report') reported.value = true
     form.value = null
   } catch (e: any) {
     error.value = e?.response?.data?.message || 'Could not save. Try again.'
@@ -105,10 +110,7 @@ const submit = async () => {
 
 const when = (iso: string | null) => (iso ? dayjs(iso).format('D MMM') : '')
 const approver = computed(() => (round.value?.approved_by_me ? 'you' : round.value?.approved_by || 'the client'))
-const reported = ref(false)
-watch(form, (f, prev) => {
-  if (!f && prev === 'report' && !error.value) reported.value = true
-})
+
 </script>
 
 <template>

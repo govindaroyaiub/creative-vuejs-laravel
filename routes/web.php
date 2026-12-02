@@ -316,6 +316,9 @@ Route::post('/preview/updateActiveFeedback/{feedback_id}', [newPreviewApiControl
 // Public file-transfer viewer. Slug is a UUID (high entropy), but the
 // throttle keeps brute-force enumeration bounded if a slug ever leaks
 // the lower bits of its randomness.
+// A delivered creative's picture for the transfer page (same access as the link).
+Route::get('/file-transfers-view/{slug}/thumb/{index}', [FileTransferController::class, 'thumb'])
+    ->whereNumber('index')->middleware(['throttle:120,1', 'noindex'])->name('file-transfers-thumb');
 Route::get('/file-transfers-view/{slug}', [FileTransferController::class, 'show'])
     ->middleware('throttle:60,1')
     ->middleware('noindex')->name('file-transfers-view');

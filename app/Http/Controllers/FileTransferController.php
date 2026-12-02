@@ -47,9 +47,36 @@ class FileTransferController extends Controller
         $fileTransfer = FileTransfer::with('user:id,name')->where('slug', $slug)->firstOrFail();
 
         // Remove 'Transfer Files' from each file path, then split by commas
-        $filePaths = array_map(function ($file) {
-            return str_replace('Transfer Files/', '', $file);
-        }, explode(',', $fileTransfer->file_path)); // Split the file paths into an array
+        $filePaths = array_values(array_filter(array_map(function ($file) {
+            return str_replace('Transfer Files/', '', trim($file));
+        }, explode(',', (string) $fileTransfer->file_path))));
+
+        // What each zip holds (deliveries built from the round record it).
+        $contents = collect($fileTransfer->options['contents'] ?? [])->groupBy('bundle');
+
+        $files = array_map(function ($rel) use ($contents) {
+            $abs = \App\Support\Media::path('Transfer Files/'.$rel);
+            $name = basename($rel);
+            $inside = $contents->get(pathinfo($name, PATHINFO_FILENAME), collect());
+
+            return [
+                'path' => $rel,
+                'name' => $name,
+                'size' => is_file($abs) ? filesize($abs) : null,
+                'contents' => $inside->map(fn ($i) => ['folder' => $i['folder'] ?? '', 'name' => $i['name'], 'kind' => $i['kind'] ?? 'main'])->values(),
+            ];
+        }, $filePaths);
+
+        $preview = $fileTransfer->preview_id ? \App\Models\newPreview::find($fileTransfer->preview_id) : null;
+        $round = $fileTransfer->feedback_id ? \App\Models\newFeedback::find($fileTransfer->feedback_id) : null;
+
+        // The contact sheet: one tile per delivered creative.
+        $creatives = collect($this->deliveredCreatives($fileTransfer))->map(fn ($c, $i) => [
+            'type' => $c['type'],
+            'label' => $c['label'],
+            'folder' => $c['folder'],
+            'thumb' => route('file-transfers-thumb', [$fileTransfer->slug, $i]),
+        ])->values();
 
         return Inertia::render('FileTransfers/View', [
             'fileTransfer' => [
@@ -60,7 +87,18 @@ class FileTransferController extends Controller
                 'user' => $fileTransfer->user ? $fileTransfer->user->name : 'Unknown',
                 'created_at' => $fileTransfer->created_at->format('Y-m-d H:i'),
                 'file_paths' => $filePaths, // Send as an array
-            ]
+                'files' => $files,
+                'round' => $round?->name,
+                'creatives' => $creatives,
+                'journey' => $this->journey($fileTransfer, $round, $creatives->count()),
+            ],
+            // The preview's theme, like the viewer (accents only; files are untouched).
+            'palette' => ($preview?->themePalette() ?? \App\Models\ColorPalette::fallback())?->toViewArray(),
+            // Viewers may pick another theme for themselves (saved in their browser).
+            'themes' => \App\Models\ColorPalette::where('status', 1)->orderBy('id')->get()->map(fn ($c) => $c->toViewArray())->values(),
+            'previewId' => $preview?->id,
+            // Link back to the work, for people allowed to see it (the page itself checks).
+            'previewUrl' => $preview ? route('previews.review.demo', $preview->slug).($round ? '?'.http_build_query(['project' => $round->category_id, 'round' => $round->id]) : '') : null,
         ]);
     }
 
@@ -347,5 +385,81 @@ class FileTransferController extends Controller
                 $skipped[] = ['id' => $fileTransfer->id, 'reason' => 'delete_failed'];
             }
         }
+    }
+
+    /**
+     * A delivered creative's picture, for the transfer page's contact sheet:
+     * a banner's backup image, a GIF, a social image or a video. Allowed to
+     * anyone with the transfer link: they can download the same files anyway.
+     */
+    public function thumb(string $slug, int $index)
+    {
+        $transfer = FileTransfer::where('slug', $slug)->firstOrFail();
+        $creative = $this->deliveredCreatives($transfer)[$index] ?? abort(404);
+        $file = $creative['file'] ? realpath(\App\Support\Media::path($creative['file'])) : false;
+        abort_unless($file && str_starts_with($file, realpath(\App\Support\Media::root()).DIRECTORY_SEPARATOR), 404);
+
+        $response = response()->file($file, [
+            'Content-Type' => \App\Support\Media::contentType($file),
+            'X-Robots-Tag' => 'noindex, nofollow',
+        ]);
+        $response->setCache(['max_age' => 86400, 'public' => true]);
+
+        return $response;
+    }
+
+    /**
+     * The creatives a delivery holds (from its contents list), each with a
+     * label ("300x250"), its Version/Set folder and the file that pictures it.
+     * Transfers made before deliveries were built from rounds have none.
+     *
+     * @return array<int, array{type: string, label: string, folder: string, file: ?string}>
+     */
+    private function deliveredCreatives(FileTransfer $transfer): array
+    {
+        $models = [
+            'banner' => \App\Models\newBanner::class, 'gif' => \App\Models\newGif::class,
+            'social' => \App\Models\newSocial::class, 'video' => \App\Models\newVideo::class,
+        ];
+        $out = [];
+        foreach (collect($transfer->options['contents'] ?? [])->where('kind', 'main')->unique(fn ($i) => ($i['source_type'] ?? '').':'.($i['source_id'] ?? '')) as $item) {
+            $class = $models[$item['source_type'] ?? ''] ?? null;
+            $asset = $class ? $class::find($item['source_id'] ?? 0) : null;
+            if (! $asset) {
+                continue;
+            }
+            $size = method_exists($asset, 'size') ? $asset->size : null;
+            $out[] = [
+                'type' => $item['source_type'],
+                'label' => $size?->width ? "{$size->width}x{$size->height}" : ($asset->name ?: ucfirst($item['source_type'])),
+                'folder' => trim((string) ($item['folder'] ?? ''), '/'),
+                'file' => match ($item['source_type']) {
+                    'banner' => $asset->backup_path,
+                    default => $asset->path,
+                },
+            ];
+        }
+
+        return $out;
+    }
+
+    /** "3 rounds · 24 creatives · 12 days" and the rounds in order, for the journey line. */
+    private function journey(FileTransfer $transfer, ?\App\Models\newFeedback $round, int $creatives): ?array
+    {
+        if (! $round) {
+            return null;
+        }
+        $rounds = \App\Models\newFeedback::where('category_id', $round->category_id)
+            ->where('id', '<=', $round->id)->orderBy('id')->get(['id', 'name', 'is_storyboard', 'is_approved', 'created_at']);
+        $start = $rounds->first()?->created_at;
+        $end = $round->delivered_at ?? $transfer->created_at;
+
+        return [
+            // the delivered round is the approved one; earlier rounds led up to it
+            'rounds' => $rounds->map(fn ($r) => ['name' => $r->name, 'storyboard' => (bool) $r->is_storyboard, 'approved' => $r->id === $round->id])->values(),
+            'round_count' => $rounds->where('is_storyboard', false)->count(),
+            'creatives' => $creatives,
+            'days' => $start && $end ? max(1, (int) ceil($start->diffInHours($end) / 24)) : null,
+        ];
     }
 }

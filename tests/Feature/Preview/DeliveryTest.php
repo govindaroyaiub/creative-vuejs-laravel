@@ -320,3 +320,38 @@ describe('round lifecycle', function () {
     });
 });
 
+
+it('shows the delivered zips with their size and what is inside', function () {
+    ['round' => $round, 'banners' => $banners] = deliveryRound($this);
+    $transfer = deliverRound($this, $round, $banners);
+
+    $this->get(route('file-transfers-view', $transfer->slug))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('FileTransfers/View')
+            ->where('fileTransfer.round', 'Round 2')
+            ->where('fileTransfer.files.0.name', 'Talpa_-_Summer_Ending_Soon_25-26_Retail.zip')
+            ->where('fileTransfer.files.0.size', fn ($size) => $size > 0)
+            ->has('fileTransfer.files.0.contents', 6)
+            ->where('previewUrl', fn ($url) => str_contains($url, '/previews/review/'))
+            ->has('palette.primary'));
+});
+
+it('shows the delivered work as a contact sheet, with the journey', function () {
+    ['round' => $round, 'banners' => $banners] = deliveryRound($this);
+    $transfer = deliverRound($this, $round, $banners);
+
+    $page = $this->get(route('file-transfers-view', $transfer->slug))->assertOk();
+    $page->assertInertia(fn ($p) => $p
+        ->has('fileTransfer.creatives', 5)
+        ->where('fileTransfer.creatives.0.label', '300x250')
+        ->where('fileTransfer.journey.round_count', 1)
+        ->where('fileTransfer.journey.creatives', 5));
+
+    // the tile picture: the banner's backup image, for anyone with the link
+    $this->get(route('file-transfers-thumb', [$transfer->slug, 0]))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'image/jpeg');
+    $this->get(route('file-transfers-thumb', [$transfer->slug, 99]))->assertNotFound();
+    $this->get(route('file-transfers-thumb', ['no-such-transfer', 0]))->assertNotFound();
+});

@@ -24,4 +24,25 @@ Route::middleware('auth')->group(function () {
     Route::get('settings/sidebar', [SidebarController::class, 'edit'])->name('sidebar.edit');
     Route::put('settings/sidebar', [SidebarController::class, 'update'])->name('sidebar.update');
     Route::delete('settings/sidebar', [SidebarController::class, 'destroy'])->name('sidebar.reset');
+
+    // Two-factor (Fortify): turning it on/off and the recovery codes go
+    // through Fortify's /user/two-factor-* endpoints from this page.
+    Route::get('settings/security', function (\Illuminate\Http\Request $request) {
+        $user = $request->user();
+
+        return Inertia::render('settings/Security', [
+            'twoFactorEnabled' => $user->hasEnabledTwoFactorAuthentication(),
+            // Turned on but the first code not entered yet.
+            'twoFactorPending' => ! is_null($user->two_factor_secret) && is_null($user->two_factor_confirmed_at),
+        ]);
+    })->name('security.edit');
 });
+
+// The code step after a correct password (only while a login is waiting for it).
+Route::middleware('guest')->get('two-factor-challenge', function (\Illuminate\Http\Request $request) {
+    if (! $request->session()->has('login.id')) {
+        return redirect()->route('login');
+    }
+
+    return Inertia::render('auth/TwoFactorChallenge');
+})->name('two-factor.login');

@@ -31,6 +31,20 @@ class AuthenticatedSessionController extends Controller
     {
         $request->authenticate();
 
+        // Two-factor on: the password was right, but they are not in yet.
+        // Log out again and hand over to Fortify's code step, which reads
+        // login.id / login.remember from the session (two-factor.login).
+        $user = $request->user();
+        if ($user && $user->hasEnabledTwoFactorAuthentication()) {
+            Auth::guard('web')->logout();
+            $request->session()->put([
+                'login.id' => $user->getKey(),
+                'login.remember' => $request->boolean('remember'),
+            ]);
+
+            return redirect()->route('two-factor.login');
+        }
+
         $request->session()->regenerate();
 
         // One-shot flag picked up by AppLayout to render the welcome banner

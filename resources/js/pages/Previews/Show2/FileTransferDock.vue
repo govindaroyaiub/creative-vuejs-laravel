@@ -42,7 +42,6 @@ watch(() => props.fileTransfer?.slug, showOnce)
         </span>
         <div class="min-w-0 flex-1">
           <div class="text-sm font-semibold text-[var(--p2-text)]">Your files are ready</div>
-          <div class="truncate text-xs text-[var(--p2-text-muted)]">Download the final files for this round</div>
         </div>
         <a :href="`/file-transfers-view/${fileTransfer.slug}`" target="_blank" rel="noopener noreferrer"
           class="inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-4 text-xs font-semibold text-white transition-all duration-300 ease-p2-expo hover:-translate-y-0.5"

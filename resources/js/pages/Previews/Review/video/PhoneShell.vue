@@ -16,7 +16,7 @@ withDefaults(defineProps<{ width?: number; /** CSS width, overrides `width` (e.g
       <!-- Status bar -->
       <div
         class="pointer-events-none absolute inset-x-0 top-0 z-20 flex h-7 items-center justify-between px-5 text-[10px] font-semibold"
-        :class="statusDark ? 'text-zinc-900' : 'text-white'"
+        :class="statusDark ? 'text-zinc-900 dark:text-white' : 'text-white'"
       >
         <span>9:41</span>
         <span class="phone-island" />
