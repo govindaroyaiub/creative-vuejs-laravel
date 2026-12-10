@@ -136,19 +136,29 @@ class ReportProcessor
                 // to this site's host, so they slot straight into the per-site loop.
                 if (isset($pathByType['adsense'])) $parsed['adsense'] = Extractors::adsense($pathByType['adsense'], $siteId);
                 if (isset($pathByType['gumgum'])) $parsed['gumgum'] = Extractors::gumgum($pathByType['gumgum'], $siteId);
+                // Preferred Deals: one GAM file for every site (revenue; F1 also impressions).
+                if (isset($pathByType['preferreddeals'])) $parsed['preferreddeals'] = Extractors::preferredDeals($pathByType['preferreddeals'], $siteId);
+                // Agentic Deals: one GAM file for every site (revenue; F1 also impressions).
+                if (isset($pathByType['agentic'])) $parsed['agentic'] = Extractors::agentic($pathByType['agentic'], $siteId);
                 if (isset($adhesePerSite[$siteId])) $parsed['adhese'] = array_values($adhesePerSite[$siteId]);
 
                 if (isset($analyticsPerSite[$siteId])) $parsed['analytics'] = $analyticsPerSite[$siteId];
-                if (isset($gamF1mPerSite[$siteId])) $parsed['gam_f1m'] = $gamF1mPerSite[$siteId];
+                if (isset($gamF1mPerSite[$siteId])) {
+                    // A per-site "GAM - {site}" export still works if one is uploaded.
+                    $parsed['gam_f1m'] = $gamF1mPerSite[$siteId];
+                } elseif (isset($pathByType['gam'])) {
+                    // Otherwise ad requests + GAM impressions come from the General Data
+                    // Download, which covers every site (Horses and Festileaks included).
+                    $parsed['gam_f1m'] = Extractors::gamAdRequests($pathByType['gam'], $siteId);
+                }
 
                 if ($siteId === 'f1maximaal') {
                     if (isset($pathByType['outbrain'])) {
                         $parsed['outbrain'] = Extractors::outbrain(file_get_contents($pathByType['outbrain']));
                         $outbrainHasData = self::anyImpressions($parsed['outbrain']);
                     }
-                    if (isset($pathByType['preferreddeals'])) {
-                        $parsed['preferreddeals'] = Extractors::preferredDeals($pathByType['preferreddeals']);
-                    }
+                    // Readpeak: F1Maximaal-only file, no site column.
+                    if (isset($pathByType['readpeak'])) $parsed['readpeak'] = Extractors::readpeak($pathByType['readpeak']);
                     if (isset($pathByType['impressions_f1'])) $parsed['impressions_f1'] = Extractors::impressionsF1($pathByType['impressions_f1']);
                 }
 

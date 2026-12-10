@@ -114,6 +114,7 @@ const FILE_PATTERN_FIELDS = [
     { key: 'adhese', label: 'Adhese' }, { key: 'adsense', label: 'Adsense' },
     { key: 'gumgum', label: 'Gumgum' }, { key: 'outbrain', label: 'Outbrain' },
     { key: 'preferreddeals', label: 'Preferred Deals' }, { key: 'gam_f1m', label: 'GAM F1M' },
+    { key: 'agentic', label: 'Agentic Deals' }, { key: 'readpeak', label: 'Readpeak' },
 ];
 const filePatterns = ref<Record<string, string>>({ ...((page.props.filePatterns as Record<string, string>) ?? {}) });
 // When on, the Ogury export is converted to the legacy Report/Statistics layout in the ZIP download.
@@ -277,13 +278,15 @@ const ALL_PARTNERS: { key: string; label: string; lines?: [string, string] }[] =
     { key: 'ogury', label: 'Ogury' }, { key: 'outbrain', label: 'Outbrain' },
     { key: 'preferredDeals', label: 'Preferred Deals', lines: ['Preferred', 'Deals'] },
     { key: 'adsense', label: 'Adsense' }, { key: 'gumgum', label: 'Gumgum' },
+    { key: 'agentic', label: 'Agentic Deals', lines: ['Agentic', 'Deals'] },
+    { key: 'readpeak', label: 'Readpeak' },
 ];
-// Outbrain and Preferred Deals only ever run on F1Maximaal (extraction itself
-// is F1-only, see ReportProcessor) — Topgear/Horses/Festileaks always show 0
-// for both, so hide the columns there instead of displaying dead zeros.
+// Outbrain only ever runs on F1Maximaal (extraction itself is F1-only, see
+// ReportProcessor), so other sites hide its dead zero column. Preferred Deals
+// runs on every site (one GAM file), revenue everywhere, impressions F1 only.
 const PARTNERS = computed(() => selectedSite.value === 'f1maximaal'
     ? ALL_PARTNERS
-    : ALL_PARTNERS.filter((p) => p.key !== 'outbrain' && p.key !== 'preferredDeals'));
+    : ALL_PARTNERS.filter((p) => p.key !== 'outbrain' && p.key !== 'readpeak'));
 
 const selectedSite = ref('f1maximaal');
 const activeTab = ref<'summary' | 'impressions' | 'revenue' | 'verify' | 'email'>('summary');
@@ -390,9 +393,13 @@ const supportsImpressions = computed(() => IMPRESSION_SITES.includes(selectedSit
 // column there to avoid two Adhese columns. Revenue view keeps it (adhese
 // revenue). The Total still sums the full PARTNERS list, so adhese impressions
 // stay counted regardless of whether this column is shown.
+// Preferred Deals impressions are F1-only, so other sites drop that column in the
+// impressions view too (revenue view keeps it).
 const displayPartners = computed(() =>
-    supportsImpressions.value && tableMetric.value === 'impressions'
-        ? PARTNERS.value.filter((p) => p.key !== 'adhese')
+    tableMetric.value === 'impressions'
+        ? PARTNERS.value.filter((p) =>
+            !(supportsImpressions.value && p.key === 'adhese')
+            && !((p.key === 'preferredDeals' || p.key === 'agentic') && selectedSite.value !== 'f1maximaal'))
         : PARTNERS.value,
 );
 
@@ -763,6 +770,9 @@ function matchesPattern(name: string, csv: string | undefined): boolean {
 function detectType(filename: string): string {
     const n = filename.toLowerCase();
     const p = filePatterns.value;
+    // First: the old Agentic name ("GAM - Agentic Deals") would hit the "GAM - " rule below.
+    if (matchesPattern(n, p.agentic)) return 'agentic';
+    if (matchesPattern(n, p.readpeak)) return 'readpeak';
     if (matchesPattern(n, p.adhese)) return 'adhese';
     if (matchesPattern(n, p.adsense)) return 'adsense';
     if (matchesPattern(n, p.gumgum)) return 'gumgum';
@@ -775,7 +785,8 @@ function detectType(filename: string): string {
     if (matchesPattern(n, p.teads)) return 'teads';
     if (matchesPattern(n, p.outbrain)) return 'outbrain';
     if (n.startsWith('impressions') && n.includes('f1')) return 'impressions_f1';
-    if (matchesPattern(n, p.preferreddeals)) return 'preferreddeals';
+    // Before the "GAM - " fallback: the current file is "GAM - Preferred and Guranteed Deals - RON".
+    if (matchesPattern(n, p.preferreddeals) || (n.includes('preferred') && n.includes('deal'))) return 'preferreddeals';
     if (matchesPattern(n, p.gam_f1m)) return 'gam_f1m';
     // Same GAM per-site ad-requests export as gam_f1m ("Copy of {site}" or
     // "GAM - {site}") — mirrors the server-side fallback in Reporting::detectFileType().
@@ -789,10 +800,17 @@ const REQUIRED: { key: string; label: string }[] = [
     { key: 'teads', label: 'Teads' },
     { key: 'adsense', label: 'Adsense' }, { key: 'gumgum', label: 'Gumgum' },
     { key: 'analytics_f1', label: 'Analytics (F1)' }, { key: 'analytics_tg', label: 'Analytics (TopGear)' },
-    { key: 'gam_f1m_f1', label: 'GAM Ad Requests (F1)' }, { key: 'gam_f1m_tg', label: 'GAM Ad Requests (TopGear)' }, { key: 'gam_f1m_jfk', label: 'GAM Ad Requests (JFK)' },
     { key: 'adhese_f1', label: 'Adhese (F1)' }, { key: 'adhese_tg', label: 'Adhese (TopGear)' }, { key: 'adhese_fl', label: 'Adhese (Festileaks)' }, { key: 'adhese_jfk', label: 'Adhese (JFK)' },
     { key: 'outbrain', label: 'Outbrain' }, { key: 'preferreddeals', label: 'Preferred Deals' },
 ];
+
+// Recognised but not required: only uploaded when there is data.
+// Ad requests now come from the General Data Download (GAM); a per-site
+// "GAM - {site}" export is still accepted but no longer needed.
+const OPTIONAL_LABELS: Record<string, string> = {
+    agentic: 'Agentic Deals', readpeak: 'Readpeak (F1)',
+    gam_f1m_f1: 'GAM Ad Requests (F1)', gam_f1m_tg: 'GAM Ad Requests (TopGear)', gam_f1m_jfk: 'GAM Ad Requests (JFK)',
+};
 
 // A GA4 export or GAM ad-requests export carries no site column (one property/
 // site per file), so — same as Adhese — the site comes from the filename: TG/FL
@@ -837,7 +855,7 @@ function uploadLabel(name: string): string | null {
     const t = detectType(name);
     if (t === 'unknown') return null;
     const key = t === 'adhese' || t === 'analytics' || t === 'gam_f1m' ? `${t}_${siteSuffixFromName(name)}` : t;
-    return REQUIRED.find((r) => r.key === key)?.label ?? name;
+    return REQUIRED.find((r) => r.key === key)?.label ?? OPTIONAL_LABELS[key] ?? name;
 }
 const addedFiles = computed(() => selectedUploadFiles.value.map((f) => ({ file: f, label: uploadLabel(f.name) })));
 
@@ -1840,7 +1858,9 @@ const tabs = [
                                         <tr><td class="px-3 py-1.5 font-medium">Ogury</td><td class="px-3 py-1.5">"Revenues" (USD) × that day's ECB USD→EUR rate, per row — the only converted partner</td></tr>
                                         <tr><td class="px-3 py-1.5 font-medium">Adhese</td><td class="px-3 py-1.5">Adhese export, summed per site</td></tr>
                                         <tr><td class="px-3 py-1.5 font-medium">Outbrain</td><td class="px-3 py-1.5">"Revenue"</td></tr>
-                                        <tr><td class="px-3 py-1.5 font-medium">Preferred Deals</td><td class="px-3 py-1.5">GAM preferred-deals file</td></tr>
+                                        <tr><td class="px-3 py-1.5 font-medium">Preferred Deals</td><td class="px-3 py-1.5">"GAM - Preferred and Guranteed Deals - RON": "Ad server CPM and CPC revenue", per site by ad unit (all sites)</td></tr>
+                                        <tr><td class="px-3 py-1.5 font-medium">Agentic Deals</td><td class="px-3 py-1.5">"Agentic (…)": "Total revenue", per site by "Ad unit (top level)" (all sites)</td></tr>
+                                        <tr><td class="px-3 py-1.5 font-medium">Readpeak</td><td class="px-3 py-1.5">"VDS - F1 Maximaal daily figures": "Net revenue (EUR)" (F1Maximaal only)</td></tr>
                                         <tr><td class="px-3 py-1.5 font-medium">Adsense</td><td class="px-3 py-1.5">AdSense export "Estimated earnings", per site by host</td></tr>
                                         <tr><td class="px-3 py-1.5 font-medium">Gumgum</td><td class="px-3 py-1.5">GumGum export "Publisher Currency Revenue", per site by host</td></tr>
                                     </tbody>
@@ -1856,14 +1876,16 @@ const tabs = [
                             <ul class="ml-4 list-disc text-[13px] text-muted-foreground">
                                 <li><span class="text-foreground">GAM impressions</span> = "Ad Exchange impressions" + "AdSense impressions"</li>
                                 <li><span class="text-foreground">Adhese impressions</span> are entered <b>manually</b> (never read from a file)</li>
+                                <li><span class="text-foreground">Preferred Deals impressions</span> ("Ad server impressions") count for <b>F1Maximaal only</b>; other sites take its revenue only</li>
+                                <li><span class="text-foreground">Agentic Deals impressions</span> ("Ad server impressions") also count for <b>F1Maximaal only</b>; Readpeak is F1Maximaal only</li>
                             </ul>
-                            <p class="rounded-md bg-muted/40 px-3 py-2 font-mono text-[12px]">Impressions Sold = seedtag + teads + showheroes + gam + adform + ogury + outbrain + adhese + preferredDeals + adsense + gumgum (impressions)</p>
+                            <p class="rounded-md bg-muted/40 px-3 py-2 font-mono text-[12px]">Impressions Sold = seedtag + teads + showheroes + gam + adform + ogury + outbrain + adhese + preferredDeals + adsense + gumgum + agentic + readpeak (impressions)</p>
                         </section>
 
                         <!-- Ad requests -->
                         <section class="flex flex-col gap-2 border-t pt-5">
                             <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Total Ad Requests</h3>
-                            <p class="rounded-md bg-muted/40 px-3 py-2 font-mono text-[12px]">Total Ad Requests = value from the GAM ad-requests export ("Copy of {site}")</p>
+                            <p class="rounded-md bg-muted/40 px-3 py-2 font-mono text-[12px]">Total Ad Requests = "Total ad requests" from the GAM General Data Download, summed over the site's ad units</p>
                         </section>
 
                         <!-- RPM -->

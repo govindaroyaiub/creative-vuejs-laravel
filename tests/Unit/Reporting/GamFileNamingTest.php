@@ -16,4 +16,12 @@ it('recognises GAM exports under the old and the current naming', function (stri
     'Topgear, current' => ['GAM - Topgear (Sep 20, 2026 - Oct 5, 2026).xlsx', 'gam_f1m'],
     'JFK, current' => ['GAM - JFK (Sep 20, 2026 - Oct 5, 2026).xlsx', 'gam_f1m'],
     'preferred deals' => ['Automated Report - GAM - Preferred_Deals f1max (Sep 20, 2026 - Oct 5, 2026).xlsx', 'preferreddeals'],
+    // Current all-sites file; starts with "GAM - " but is not a per-site ad-requests export.
+    'preferred deals, all sites' => ['GAM - Preferred and Guranteed Deals - RON (Nov 15, 2026 - Dec 8, 2026).xlsx', 'preferreddeals'],
+    'preferred deals, corrected spelling' => ['GAM - Preferred and Guaranteed Deals - RON (Nov 15, 2026 - Dec 8, 2026).xlsx', 'preferreddeals'],
 ]);
+
+it('still recognises the all-sites Preferred Deals file when Settings override the patterns', function () {
+    expect(Reporting::detectFileType('GAM - Preferred and Guranteed Deals - RON (Nov 15, 2026 - Dec 8, 2026).xlsx', ['preferreddeals' => 'something else']))
+        ->toBe('preferreddeals');
+});

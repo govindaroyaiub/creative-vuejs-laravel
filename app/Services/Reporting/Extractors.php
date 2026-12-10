@@ -300,6 +300,29 @@ class Extractors
         return array_values($byDate);
     }
 
+    /**
+     * Ad requests + GAM impressions per day for one site, from the General Data
+     * Download (the same file {@see gam()} reads revenue from). Summed over the
+     * site's ad units; identical per day to GAM's per-site "GAM - {site}" export,
+     * which is no longer needed. Same row shape as {@see gamF1m()}.
+     */
+    public static function gamAdRequests(string $path, string $siteId): array
+    {
+        $prefix = Reporting::SITES[$siteId]['gamPrefix'];
+        $byDate = [];
+        foreach (SpreadsheetReader::rows($path) as $r) {
+            if (! str_starts_with((string) ($r['Ad unit (all levels)'] ?? ''), $prefix)) continue;
+            $d = Reporting::parseDate($r['Date'] ?? ''); if (! $d) continue;
+            $k = Reporting::dateKey($d);
+            $byDate[$k] ??= ['date' => $d, 'totalAdRequests' => 0.0, 'gamImpressions' => 0.0];
+            $byDate[$k]['totalAdRequests'] += Reporting::stripNum(Reporting::pick($r, 'Total ad requests'));
+            $byDate[$k]['gamImpressions'] += Reporting::stripNum(Reporting::pick($r, 'Ad Exchange impressions'))
+                + Reporting::stripNum(Reporting::pick($r, 'AdSense impressions'));
+        }
+
+        return array_values($byDate);
+    }
+
     public static function gamF1m(string $path): array
     {
         $byDate = [];
@@ -348,15 +371,70 @@ class Extractors
         return array_values($byDate);
     }
 
-    public static function preferredDeals(string $path): array
+    /**
+     * GAM "Preferred and Guranteed Deals - RON": one file for every site, each
+     * row's "Ad unit (all levels)" starting with the site's GAM name (same as the
+     * GAM download). Revenue for every site; impressions only for F1Maximaal
+     * (they count towards its Impressions Sold, other sites take revenue only).
+     * The older F1-only export has the same columns and still works.
+     */
+    public static function preferredDeals(string $path, string $siteId = 'f1maximaal'): array
     {
+        $prefix = Reporting::SITES[$siteId]['gamPrefix'];
+        $withImpressions = $siteId === 'f1maximaal';
         $byDate = [];
         foreach (SpreadsheetReader::rows($path) as $r) {
+            if (! str_starts_with((string) ($r['Ad unit (all levels)'] ?? ''), $prefix)) continue;
             $d = Reporting::parseDate($r['Date'] ?? ''); if (! $d) continue;
             $k = Reporting::dateKey($d);
             $byDate[$k] ??= ['date' => $d, 'impressions' => 0.0, 'revenue' => 0.0];
-            $byDate[$k]['impressions'] += Reporting::stripNum(Reporting::pick($r, 'Ad server impressions'));
+            if ($withImpressions) {
+                $byDate[$k]['impressions'] += Reporting::stripNum(Reporting::pick($r, 'Ad server impressions'));
+            }
             $byDate[$k]['revenue'] += Reporting::stripNum(Reporting::pick($r, 'Ad server CPM and CPC revenue', 'Total revenue'));
+        }
+
+        return array_values($byDate);
+    }
+
+    /**
+     * GAM "Agentic Deals" export: one file for every site, each row's
+     * "Ad unit (top level)" being the site's GAM name (VM_F1Maximaal, VDS_Topgear,
+     * VDS_Jfk). Several rows per day (one per order) are summed. Revenue for every
+     * site; impressions only for F1Maximaal, same as Preferred Deals.
+     */
+    public static function agentic(string $path, string $siteId): array
+    {
+        $prefix = Reporting::SITES[$siteId]['gamPrefix'];
+        $withImpressions = $siteId === 'f1maximaal';
+        $byDate = [];
+        foreach (SpreadsheetReader::rows($path) as $r) {
+            if (! str_starts_with((string) (Reporting::pick($r, 'Ad unit (top level)', 'Ad unit') ?? ''), $prefix)) continue;
+            $d = Reporting::parseDate(Reporting::pick($r, 'Date') ?? ''); if (! $d) continue;
+            $k = Reporting::dateKey($d);
+            $byDate[$k] ??= ['date' => $d, 'impressions' => 0.0, 'revenue' => 0.0];
+            if ($withImpressions) {
+                $byDate[$k]['impressions'] += Reporting::stripNum(Reporting::pick($r, 'Ad server impressions'));
+            }
+            $byDate[$k]['revenue'] += Reporting::stripNum(Reporting::pick($r, 'Total revenue'));
+        }
+
+        return array_values($byDate);
+    }
+
+    /**
+     * Readpeak "VDS - F1 Maximaal daily figures" export: F1Maximaal only, no site
+     * column, one row per day (Date | Impressions | Clicks | Net revenue (EUR)).
+     */
+    public static function readpeak(string $path): array
+    {
+        $byDate = [];
+        foreach (SpreadsheetReader::rows($path) as $r) {
+            $d = Reporting::parseDate(Reporting::pick($r, 'Date') ?? ''); if (! $d) continue;
+            $k = Reporting::dateKey($d);
+            $byDate[$k] ??= ['date' => $d, 'impressions' => 0.0, 'revenue' => 0.0];
+            $byDate[$k]['impressions'] += Reporting::stripNum(Reporting::pick($r, 'Impressions'));
+            $byDate[$k]['revenue'] += Reporting::stripNum(Reporting::pick($r, 'Net revenue', 'Revenue'));
         }
 
         return array_values($byDate);

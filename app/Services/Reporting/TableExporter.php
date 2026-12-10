@@ -26,6 +26,7 @@ class TableExporter
         'showheroes' => 'Showheroes', 'adform' => 'Adform', 'ogury' => 'Ogury',
         'outbrain' => 'Outbrain', 'preferredDeals' => 'Preferred Deals',
         'adsense' => 'Adsense', 'gumgum' => 'Gumgum',
+        'agentic' => 'Agentic Deals', 'readpeak' => 'Readpeak',
     ];
 
     /**
@@ -40,9 +41,11 @@ class TableExporter
         $map = $store['sites'][$siteId]['days'] ?? [];
         ksort($map);
 
-        // Outbrain and Preferred Deals only ever run on F1Maximaal (extraction
-        // itself is F1-only) — every other site would just show dead zero columns.
-        $partners = $isF1 ? self::PARTNERS : array_diff_key(self::PARTNERS, ['outbrain' => null, 'preferredDeals' => null]);
+        // Outbrain only ever runs on F1Maximaal (extraction itself is F1-only) —
+        // every other site would just show a dead zero column. Preferred Deals
+        // runs on every site.
+        // Readpeak is F1Maximaal-only too.
+        $partners = $isF1 ? self::PARTNERS : array_diff_key(self::PARTNERS, ['outbrain' => null, 'readpeak' => null]);
 
         $days = [];
         $revTotals = array_fill_keys(array_keys($partners), 0.0);

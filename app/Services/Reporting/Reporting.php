@@ -37,6 +37,8 @@ class Reporting
         'adsense' => 'Adsense',
         'gumgum' => 'Gumgum',
         'preferreddeals' => 'PreferredDeals',
+        'agentic' => 'Agentic',
+        'readpeak' => 'Readpeak',
     ];
 
     public const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -59,8 +61,10 @@ class Reporting
         'adsense' => 'adsense',
         'gumgum' => 'gumgum',
         'outbrain' => 'current-view, all publishers',
-        'preferreddeals' => 'preferred deal, preferred_deal',
+        'preferreddeals' => 'preferred deal, preferred_deal, preferred and gu',
         'gam_f1m' => 'copy of f1max, copy of topgear',
+        'agentic' => 'agentic',
+        'readpeak' => 'readpeak, daily figures',
     ];
 
     /**
@@ -69,6 +73,12 @@ class Reporting
      *
      * @param array<string,string> $patterns
      */
+    /** "GAM - Preferred and Guranteed Deals - RON (...)" (GAM's spelling) or a corrected "Guaranteed". */
+    public static function isPreferredDealsName(string $lowerName): bool
+    {
+        return str_contains($lowerName, 'preferred') && str_contains($lowerName, 'deal');
+    }
+
     public static function detectFileType(string $filename, array $patterns = []): string
     {
         $name = mb_strtolower($filename);
@@ -83,6 +93,11 @@ class Reporting
             return false;
         };
 
+        // Agentic Deals ("Agentic (…)", formerly "GAM - Agentic Deals (…)") and
+        // Readpeak ("VDS - F1 Maximaal daily figures_…") go first: the old Agentic
+        // name would otherwise fall through to the "GAM - " ad-requests rule.
+        if ($matches('agentic')) return 'agentic';
+        if ($matches('readpeak')) return 'readpeak';
         if ($matches('adhese')) return 'adhese';
         if ($matches('adsense')) return 'adsense';
         if ($matches('gumgum')) return 'gumgum';
@@ -96,8 +111,11 @@ class Reporting
         if ($matches('outbrain')) return 'outbrain';
         // F1 impressions master sheet — supplies Adhese impression counts (compound rule, not configurable).
         if (str_starts_with($name, 'impressions') && str_contains($name, 'f1')) return 'impressions_f1';
-        // Preferred Deals must precede gam_f1m — that filename also contains "f1max".
-        if ($matches('preferreddeals')) return 'preferreddeals';
+        // Preferred Deals must precede gam_f1m and the "GAM - " fallback below: the
+        // old file name contains "f1max", the current one ("GAM - Preferred and
+        // Guranteed Deals - RON") starts with "GAM - ". The built-in check keeps
+        // the current file recognised even when Settings override the patterns.
+        if ($matches('preferreddeals') || self::isPreferredDealsName($name)) return 'preferreddeals';
         if ($matches('gam_f1m')) return 'gam_f1m';
         // Same GAM per-site ad-requests export as gam_f1m, for any site. GAM names
         // these "Copy of {site} (date range)" (older) or "GAM - {site} (date range)"
